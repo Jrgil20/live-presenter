@@ -11,8 +11,122 @@ export type LexicalDecision =
         | { action: "REVEAL_STEP"; target_id: string; step_index: number; phrase: string; source: "voice_trigger" | "step_trigger" };
     };
 
-const NEGATION_TOKENS = new Set(["no", "sin", "nunca", "tampoco", "jamas"]);
-const NEGATION_WINDOW = 5;
+const NEGATION_TOKENS = new Set([
+  "no",
+  "sin",
+  "nunca",
+  "tampoco",
+  "jamas",
+  "ni",
+  "evitemos",
+  "evitar",
+  "not",
+  "never",
+  "without",
+  "neither",
+  "nor",
+  "avoid",
+  "skip",
+  "dont"
+]);
+
+const PRE_NEGATION_PHRASES: readonly (readonly string[])[] = [
+  ["aun", "no"],
+  ["todavia", "no"],
+  ["lejos", "de"],
+  ["a", "diferencia", "de"],
+  ["en", "vez", "de"],
+  ["en", "lugar", "de"],
+  ["antes", "de"],
+  ["instead", "of"],
+  ["rather", "than"],
+  ["far", "from"],
+  ["not", "yet"],
+  ["don", "t"]
+];
+
+const CITATION_TOKENS = new Set([
+  "digo",
+  "dices",
+  "dice",
+  "decimos",
+  "decir",
+  "diciendo",
+  "frase",
+  "comando",
+  "trigger",
+  "citando",
+  "cita",
+  "say",
+  "says",
+  "saying",
+  "command",
+  "phrase",
+  "quote",
+  "quoted"
+]);
+
+const POST_DEFERRAL_TOKENS = new Set([
+  "despues",
+  "luego",
+  "todavia",
+  "aun",
+  "later",
+  "yet"
+]);
+
+const POST_DEFERRAL_PHRASES: readonly (readonly string[])[] = [
+  ["mas", "adelante"],
+  ["mas", "tarde"],
+  ["al", "final"],
+  ["not", "now"],
+  ["not", "yet"]
+];
+
+const NARRATIVE_UNDO_PREFIXES = new Set(["para", "de", "sobre", "como"]);
+
+const NARRATIVE_UNDO_SUFFIXES: readonly (readonly string[])[] = [
+  ["en", "la"],
+  ["en", "el"],
+  ["en", "los"],
+  ["en", "las"],
+  ["a", "las"],
+  ["a", "los"],
+  ["al", "pasado"],
+  ["en", "su"]
+];
+
+const RHETORICAL_SINGLE_TOKENS = new Set(["acaso", "quien", "quienes"]);
+
+const RHETORICAL_PHRASES: readonly (readonly string[])[] = [
+  ["por", "que"],
+  ["para", "que"],
+  ["se", "imaginan"],
+  ["no", "creen"],
+  ["que", "pasaria", "si"],
+  ["why", "would"],
+  ["who", "cares"],
+  ["who", "wants"],
+  ["what", "if"]
+];
+
+const INTERROGATIVE_STARTERS = new Set([
+  "cual",
+  "como",
+  "que",
+  "donde",
+  "cuando",
+  "cuanto",
+  "what",
+  "how",
+  "which",
+  "where",
+  "when"
+]);
+
+const NEGATION_WINDOW = 8;
+const CITATION_WINDOW = 3;
+const DEFERRAL_WINDOW = 4;
 
 export function normalizeTranscript(text: string): string {
   return text
@@ -24,11 +138,123 @@ export function normalizeTranscript(text: string): string {
     .trim();
 }
 
+/**
+ * Replaces quoted spans with a neutral placeholder before normalization so
+ * cited commands such as `"volver atrás"` or `'volver atrás'` do not fire,
+ * while preserving English contractions like `don't` and `let's`.
+ */
+function maskQuotedSpans(raw: string): string {
+  return raw
+    .replace(/"[^"]*"/g, " quotedspan ")
+    .replace(/“[^”]*”/g, " quotedspan ")
+    .replace(/«[^»]*»/g, " quotedspan ")
+    .replace(/‘[^’]*’/g, " quotedspan ")
+    .replace(/`[^`]*`/g, " quotedspan ")
+    .replace(/(^|[\s([{])'([^']+)'(?=[\s.,;:!?)\]}]|$)/g, "$1 quotedspan ");
+}
+
 function tokenize(normalized: string): string[] {
   return normalized.length === 0 ? [] : normalized.split(" ");
 }
 
-function matchPhrase(tokens: string[], phraseTokens: string[]): number | null {
+function containsSequence(
+  tokens: readonly string[],
+  sequence: readonly string[],
+  from: number,
+  toExclusive: number
+): boolean {
+  if (sequence.length === 0 || toExclusive - from < sequence.length) {
+    return false;
+  }
+  outer: for (let start = from; start <= toExclusive - sequence.length; start += 1) {
+    for (let offset = 0; offset < sequence.length; offset += 1) {
+      if (tokens[start + offset] !== sequence[offset]) {
+        continue outer;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+function hasRhetoricalMarker(tokens: readonly string[]): boolean {
+  for (const token of tokens) {
+    if (RHETORICAL_SINGLE_TOKENS.has(token)) {
+      return true;
+    }
+  }
+  for (const phrase of RHETORICAL_PHRASES) {
+    if (containsSequence(tokens, phrase, 0, tokens.length)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isBlockedByContext(
+  tokens: readonly string[],
+  start: number,
+  end: number,
+  options: { readonly isUndo: boolean; readonly hasQuestionMark: boolean; readonly phraseTokens: readonly string[] }
+): boolean {
+  const negStart = Math.max(0, start - NEGATION_WINDOW);
+  for (let index = negStart; index < start; index += 1) {
+    if (NEGATION_TOKENS.has(tokens[index] ?? "")) {
+      return true;
+    }
+  }
+  for (const phrase of PRE_NEGATION_PHRASES) {
+    if (containsSequence(tokens, phrase, negStart, start)) {
+      return true;
+    }
+  }
+
+  const citeStart = Math.max(0, start - CITATION_WINDOW);
+  for (let index = citeStart; index < start; index += 1) {
+    if (CITATION_TOKENS.has(tokens[index] ?? "")) {
+      return true;
+    }
+  }
+
+  const deferEnd = Math.min(tokens.length, end + DEFERRAL_WINDOW);
+  for (let index = end; index < deferEnd; index += 1) {
+    if (POST_DEFERRAL_TOKENS.has(tokens[index] ?? "")) {
+      return true;
+    }
+  }
+  for (const phrase of POST_DEFERRAL_PHRASES) {
+    if (containsSequence(tokens, phrase, end, deferEnd)) {
+      return true;
+    }
+  }
+
+  if (options.isUndo) {
+    if (start > 0 && NARRATIVE_UNDO_PREFIXES.has(tokens[start - 1] ?? "")) {
+      return true;
+    }
+    const suffixEnd = Math.min(tokens.length, end + 2);
+    for (const suffix of NARRATIVE_UNDO_SUFFIXES) {
+      if (containsSequence(tokens, suffix, end, suffixEnd)) {
+        return true;
+      }
+    }
+  }
+
+  if (options.hasQuestionMark) {
+    const firstPhraseToken = options.phraseTokens[0] ?? "";
+    if (!INTERROGATIVE_STARTERS.has(firstPhraseToken)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function matchPhrase(
+  tokens: readonly string[],
+  phraseTokens: readonly string[],
+  options: { readonly isUndo: boolean; readonly hasQuestionMark: boolean }
+): number | null {
   if (phraseTokens.length === 0 || phraseTokens.length > tokens.length) {
     return null;
   }
@@ -38,11 +264,15 @@ function matchPhrase(tokens: string[], phraseTokens: string[]): number | null {
         continue outer;
       }
     }
-    const windowStart = Math.max(0, start - NEGATION_WINDOW);
-    for (let index = windowStart; index < start; index += 1) {
-      if (NEGATION_TOKENS.has(tokens[index] ?? "")) {
-        return null;
-      }
+    const end = start + phraseTokens.length;
+    if (
+      isBlockedByContext(tokens, start, end, {
+        isUndo: options.isUndo,
+        hasQuestionMark: options.hasQuestionMark,
+        phraseTokens
+      })
+    ) {
+      continue;
     }
     return start;
   }
@@ -50,9 +280,9 @@ function matchPhrase(tokens: string[], phraseTokens: string[]): number | null {
 }
 
 /**
- * Fast lexical lane (R-RT-02/R-RT-06/R-RT-09).
+ * Fast lexical lane (R-RT-02/R-RT-06/R-RT-09, R-AU-01).
  * Visual advances are returned as PRELOAD candidates only; confirmation lives in Lane A HUD.
- * Explicit UNDO executes immediately.
+ * Explicit UNDO executes immediately unless quoted, cited, negated, rhetorical or narrative.
  */
 export function matchLexicalDecision(
   manifest: Manifest,
@@ -61,16 +291,20 @@ export function matchLexicalDecision(
   activeNodeId?: string,
   activeStepIndex = 0
 ): LexicalDecision {
-  const tokens = tokenize(normalizeTranscript(transcript));
-  if (tokens.length === 0) {
+  const unquoted = maskQuotedSpans(transcript);
+  const hasQuestionMark = /[?¿]/.test(unquoted);
+  const tokens = tokenize(normalizeTranscript(unquoted));
+  if (tokens.length === 0 || hasRhetoricalMarker(tokens)) {
     return { kind: "HOLD" };
   }
 
   for (const trigger of manifest.meta.voice_triggers) {
-    if (matchPhrase(tokens, tokenize(normalizeTranscript(trigger.phrase))) === null) {
+    const phraseTokens = tokenize(normalizeTranscript(trigger.phrase));
+    const isUndo = trigger.action === "UNDO_LAST_TRANSITION";
+    if (matchPhrase(tokens, phraseTokens, { isUndo, hasQuestionMark }) === null) {
       continue;
     }
-    if (trigger.action === "UNDO_LAST_TRANSITION") {
+    if (isUndo) {
       return { kind: "UNDO", phrase: trigger.phrase };
     }
     if (trigger.action === "GOTO_NODE") {
@@ -102,7 +336,8 @@ export function matchLexicalDecision(
 
   for (const node of manifest.nodes) {
     for (const phrase of node.trigger_phrases) {
-      if (matchPhrase(tokens, tokenize(normalizeTranscript(phrase))) === null) {
+      const phraseTokens = tokenize(normalizeTranscript(phrase));
+      if (matchPhrase(tokens, phraseTokens, { isUndo: false, hasQuestionMark }) === null) {
         continue;
       }
       if (!whitelist.hasNode(node.topic_id)) {
@@ -127,7 +362,11 @@ export function matchLexicalDecision(
           continue;
         }
         for (const phrase of step.trigger_phrases ?? []) {
-          if (matchPhrase(tokens, tokenize(normalizeTranscript(phrase))) !== null && whitelist.hasStep(activeNodeId, stepIndex)) {
+          const phraseTokens = tokenize(normalizeTranscript(phrase));
+          if (
+            matchPhrase(tokens, phraseTokens, { isUndo: false, hasQuestionMark }) !== null &&
+            whitelist.hasStep(activeNodeId, stepIndex)
+          ) {
             return {
               kind: "PRELOAD",
               candidate: { action: "REVEAL_STEP", target_id: activeNodeId, step_index: stepIndex, phrase, source: "step_trigger" }

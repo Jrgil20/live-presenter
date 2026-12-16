@@ -1,8 +1,8 @@
-import type { ActiveStateSyncEvent } from "../contracts/events.js";
+import type { ActiveStateSyncEvent, TranscriptUpdateEvent } from "../contracts/events.js";
 import type { Manifest } from "../contracts/manifest.js";
 import { ActiveStateSyncTracker, type ActiveStateSyncResult } from "../state/active-state-sync.js";
 import type { Whitelist } from "../whitelist/whitelist.js";
-import { matchLexicalDecision } from "./lexical.js";
+import { matchLexicalDecision, normalizeTranscript } from "./lexical.js";
 import {
   buildRouterProviderContext,
   parseRouterProviderDecision,
@@ -62,7 +62,19 @@ export interface RouterSessionState {
 
 export interface RouterEvaluateOptions {
   readonly atMs?: number;
+  readonly segmentId?: string;
+  readonly isFinal?: boolean;
 }
+
+interface SegmentLexicalState {
+  lastNormalizedText: string;
+  finalized: boolean;
+  hasTriggered: boolean;
+  undoEmitted: boolean;
+  activeCandidateKey: string | undefined;
+}
+
+const MAX_TRACKED_SEGMENTS = 64;
 
 class RouterProviderTimeoutError extends Error {
   constructor() {
@@ -86,6 +98,7 @@ export class RouterEngine {
   private readonly undoBlacklistMs: number;
   private readonly semanticTimeoutMs: number;
   private readonly blacklistUntilByNode = new Map<string, number>();
+  private readonly segmentStates = new Map<string, SegmentLexicalState>();
 
   private activeNodeId: string | undefined;
   private activeStepIndex = 0;
@@ -174,8 +187,42 @@ export class RouterEngine {
     return true;
   }
 
+  evaluateTranscript(
+    frame: TranscriptUpdateEvent,
+    options: Pick<RouterEvaluateOptions, "atMs"> = {}
+  ): RouterResult {
+    return this.evaluateLexical(frame.text, {
+      ...(options.atMs === undefined ? {} : { atMs: options.atMs }),
+      segmentId: frame.segment_id,
+      isFinal: frame.is_final
+    });
+  }
+
   evaluateLexical(transcript: string, options: RouterEvaluateOptions = {}): RouterResult {
     const atMs = options.atMs ?? this.now();
+    const segmentId = options.segmentId;
+    const isFinal = options.isFinal;
+    let segment: SegmentLexicalState | undefined;
+
+    if (segmentId !== undefined) {
+      segment = this.segmentStates.get(segmentId);
+      if (segment?.finalized === true && isFinal === false) {
+        return { kind: "HOLD", lane: "lexical", reason: "FINALIZED_SEGMENT" };
+      }
+      const normalized = normalizeTranscript(transcript);
+      if (segment !== undefined && isFinal === false && normalized === segment.lastNormalizedText) {
+        return { kind: "HOLD", lane: "lexical", reason: "DUPLICATE_PARTIAL" };
+      }
+      if (segment === undefined) {
+        segment = this.createSegmentState(segmentId, normalized);
+      } else {
+        segment.lastNormalizedText = normalized;
+      }
+      if (isFinal === true) {
+        segment.finalized = true;
+      }
+    }
+
     const decision = matchLexicalDecision(
       this.manifest,
       this.whitelist,
@@ -185,9 +232,24 @@ export class RouterEngine {
     );
 
     if (decision.kind === "HOLD") {
+      if (segment?.activeCandidateKey !== undefined) {
+        segment.activeCandidateKey = undefined;
+        return { kind: "HOLD", lane: "lexical", reason: "PARTIAL_RETRACTED" };
+      }
       return { kind: "HOLD", lane: "lexical", reason: "NO_MATCH" };
     }
     if (decision.kind === "UNDO") {
+      if (isFinal === false) {
+        return { kind: "HOLD", lane: "lexical", reason: "PARTIAL_UNDO_DEFERRED" };
+      }
+      if (segment?.undoEmitted === true) {
+        return { kind: "HOLD", lane: "lexical", reason: "SEGMENT_ALREADY_TRIGGERED" };
+      }
+      if (segment !== undefined) {
+        segment.undoEmitted = true;
+        segment.hasTriggered = true;
+        segment.activeCandidateKey = undefined;
+      }
       const revertedNodeId = this.activeNodeId;
       if (revertedNodeId !== undefined) {
         this.blacklistNode(revertedNodeId, atMs);
@@ -198,6 +260,10 @@ export class RouterEngine {
         phrase: decision.phrase,
         ...(revertedNodeId === undefined ? {} : { reverted_node_id: revertedNodeId })
       };
+    }
+
+    if (segment?.hasTriggered === true) {
+      return { kind: "HOLD", lane: "lexical", reason: "SEGMENT_ALREADY_TRIGGERED" };
     }
 
     if (this.pinned) {
@@ -212,6 +278,10 @@ export class RouterEngine {
       const suppression = this.suppressionReason(targetId, atMs);
       if (suppression !== undefined) {
         return { kind: "HOLD", lane: "lexical", reason: suppression };
+      }
+      if (segment !== undefined) {
+        segment.hasTriggered = true;
+        segment.activeCandidateKey = `GOTO_NODE:${targetId}`;
       }
       return {
         kind: "PRELOAD",
@@ -233,6 +303,10 @@ export class RouterEngine {
     const suppression = this.suppressionReason(targetId, atMs);
     if (suppression !== undefined) {
       return { kind: "HOLD", lane: "lexical", reason: suppression };
+    }
+    if (segment !== undefined) {
+      segment.hasTriggered = true;
+      segment.activeCandidateKey = `REVEAL_STEP:${targetId}:${stepIndex}`;
     }
     return {
       kind: "PRELOAD",
@@ -359,6 +433,24 @@ export class RouterEngine {
       ...(this.activeNodeId === undefined ? {} : { activeNodeId: this.activeNodeId }),
       activeStepIndex: this.activeStepIndex
     });
+  }
+
+  private createSegmentState(segmentId: string, normalizedText: string): SegmentLexicalState {
+    if (this.segmentStates.size >= MAX_TRACKED_SEGMENTS) {
+      const oldestKey = this.segmentStates.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.segmentStates.delete(oldestKey);
+      }
+    }
+    const state: SegmentLexicalState = {
+      lastNormalizedText: normalizedText,
+      finalized: false,
+      hasTriggered: false,
+      undoEmitted: false,
+      activeCandidateKey: undefined
+    };
+    this.segmentStates.set(segmentId, state);
+    return state;
   }
 
   private suppressionReason(targetNodeId: string, atMs: number): string | undefined {
