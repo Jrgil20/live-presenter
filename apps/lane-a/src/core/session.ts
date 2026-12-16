@@ -95,7 +95,8 @@ export function toActiveStateSync(view: ConfirmedView): ActiveStateSyncEvent {
     type: "ACTIVE_STATE_SYNC",
     state_version: view.stateVersion,
     active_node_id: view.nodeId,
-    active_step_index: view.stepIndex,
+    // The contract counts revealed steps; the view keeps the last position.
+    active_step_index: view.stepIndex + 1,
     ...(view.qaId !== null && { active_qa_id: view.qaId }),
     pinned: view.pinned,
     ...(view.undoNodeId !== null && { undo_node_id: view.undoNodeId })

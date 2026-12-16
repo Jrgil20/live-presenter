@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ActiveStateSyncTracker } from "../../../lane-b/src/state/active-state-sync";
+import { matchLexicalDecision } from "../../../lane-b/src/router/lexical";
 import { whitelist, manifest } from "../manifest";
 import type { ApplyResult, Intent, Session } from "../types";
 import { BLACKLIST_MS, COOLDOWN_MS, TRANSITION_MS, applyIntent, createSession, toActiveStateSync } from "./session";
@@ -218,7 +219,7 @@ describe("toActiveStateSync", () => {
   it("maps a view and omits null optionals", () => {
     const s = run(run(start(), { type: "goto", nodeId: "node_arch" }), { type: "reveal", nodeId: "node_arch", stepIndex: 2 });
     const e = toActiveStateSync(s.view);
-    expect(e).toEqual({ type: "ACTIVE_STATE_SYNC", state_version: s.view.stateVersion, active_node_id: "node_arch", active_step_index: 2, pinned: false });
+    expect(e).toEqual({ type: "ACTIVE_STATE_SYNC", state_version: s.view.stateVersion, active_node_id: "node_arch", active_step_index: 3, pinned: false });
     expect("active_qa_id" in e).toBe(false);
     expect("undo_node_id" in e).toBe(false);
   });
@@ -226,6 +227,16 @@ describe("toActiveStateSync", () => {
     const u = run(run(start(), { type: "goto", nodeId: "node_arch" }), { type: "undo" });
     expect(toActiveStateSync(u.view).undo_node_id).toBe("node_arch");
     expect(toActiveStateSync(run(start(), { type: "show_qa", qaId: "qa_offline" }).view).active_qa_id).toBe("qa_offline");
+  });
+  it("makes Lane B suggest the next hidden step, and none when all are visible", () => {
+    const heard = (s: Session) => {
+      const sync = toActiveStateSync(s.view);
+      return matchLexicalDecision(manifest, whitelist, "siguiente punto", sync.active_node_id, sync.active_step_index);
+    };
+    const arrived = run(start(), { type: "goto", nodeId: "node_arch" });
+    expect(heard(arrived)).toMatchObject({ kind: "PRELOAD", candidate: { action: "REVEAL_STEP", step_index: 1 } });
+    const complete = run(arrived, { type: "reveal", nodeId: "node_arch", stepIndex: 2 });
+    expect(heard(complete).kind).not.toBe("PRELOAD");
   });
   it("every reachable state is accepted by Lane B's tracker", () => {
     const tracker = new ActiveStateSyncTracker(whitelist);
