@@ -1,0 +1,26 @@
+.stage-frame { position: fixed; inset: 0; overflow: hidden; background: var(--stage-bg); }
+.stage-canvas {
+  position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px;
+  perspective: 1800px; overflow: hidden; background: var(--stage-bg);
+  font-family: var(--font); font-size: 32px; line-height: 1.4; color: var(--stage-ink); text-align: left;
+}
+.stage-world { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+.stage-panel {
+  position: absolute; left: -800px; top: -480px; width: 1600px; height: 960px; padding: 56px 72px; --image-max-height: 540px;
+  display: flex; flex-direction: column; gap: 28px; overflow: hidden;
+  background: var(--stage-surface); border: 2px solid var(--stage-line); border-radius: 16px;
+  box-shadow: 0 8px 32px rgb(20 32 31 / 0.08);
+}
+.stage-pulse { position: absolute; inset: 0; border: 4px solid var(--stage-accent); border-radius: 16px; pointer-events: none; }
+.stage-edge { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; overflow: visible; }
+.stage-edge line { stroke: var(--stage-line); stroke-width: 3; }
+.stage-card {
+  position: absolute; inset: 60px 160px; padding: 72px; display: grid; align-items: center; overflow: hidden;
+  background: var(--stage-surface); border: 2px solid var(--stage-line); border-radius: 16px;
+  box-shadow: 0 12px 48px rgb(20 32 31 / 0.14);
+}
+.stage-card[inert] { pointer-events: none; }
+.stage-sr {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}
