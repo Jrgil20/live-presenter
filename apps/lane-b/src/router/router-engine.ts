@@ -1,5 +1,11 @@
+import type { AsrProvider, AsrProviderState, AsrProviderStatus } from "../asr/asr-provider.js";
 import type { AudioRole } from "../audio/streams.js";
-import type { ActiveStateSyncEvent, TranscriptUpdateEvent } from "../contracts/events.js";
+import type {
+  ActiveStateSyncEvent,
+  ManualOverrideEvent,
+  StateTransitionEvent,
+  TranscriptUpdateEvent
+} from "../contracts/events.js";
 import type { Manifest } from "../contracts/manifest.js";
 import { ActiveStateSyncTracker, type ActiveStateSyncResult } from "../state/active-state-sync.js";
 import type { Whitelist } from "../whitelist/whitelist.js";
@@ -59,7 +65,25 @@ export interface RouterSessionState {
   readonly activeQaId?: string;
   readonly undoNodeId?: string;
   readonly cooldownUntilMs: number;
+  readonly asrState: AsrProviderState;
+  readonly safeHold: boolean;
+  readonly safeHoldReason?: string;
 }
+
+export type ManualOverrideResult =
+  | { readonly accepted: true; readonly action: "PIN_NODE"; readonly target_id: string }
+  | {
+      readonly accepted: true;
+      readonly action: "FORCE_GOTO";
+      readonly event: Extract<StateTransitionEvent, { type: "GOTO_NODE" }>;
+    }
+  | { readonly accepted: true; readonly action: "DISMISS_QA" }
+  | {
+      readonly accepted: true;
+      readonly action: "UNDO_LAST_TRANSITION";
+      readonly reverted_node_id?: string;
+    }
+  | { readonly accepted: false; readonly reason: "NOT_WHITELISTED" };
 
 export interface RouterEvaluateOptions {
   readonly atMs?: number;
@@ -108,6 +132,9 @@ export class RouterEngine {
   private activeQaId: string | undefined;
   private undoNodeId: string | undefined;
   private cooldownUntilMs = 0;
+  private asrState: AsrProviderState = "listening";
+  private safeHold = false;
+  private safeHoldReason: string | undefined;
 
   constructor(
     private readonly manifest: Manifest,
@@ -137,7 +164,88 @@ export class RouterEngine {
       pinned: this.pinned,
       ...(this.activeQaId === undefined ? {} : { activeQaId: this.activeQaId }),
       ...(this.undoNodeId === undefined ? {} : { undoNodeId: this.undoNodeId }),
-      cooldownUntilMs: this.cooldownUntilMs
+      cooldownUntilMs: this.cooldownUntilMs,
+      asrState: this.asrState,
+      safeHold: this.safeHold,
+      ...(this.safeHoldReason === undefined ? {} : { safeHoldReason: this.safeHoldReason })
+    };
+  }
+
+  /**
+   * R-AU-07 / R-RT-10: enters safe-hold mode when the ASR provider reports
+   * `degraded`, suppressing automatic candidates while keeping UNDO and manual
+   * controls active. Recovery occurs only when the provider returns to
+   * `listening`, preserving existing cooldown, UNDO blacklist and pin state.
+   */
+  handleAsrStatus(status: AsrProviderStatus): void {
+    this.asrState = status.state;
+    if (status.state === "degraded") {
+      this.safeHold = true;
+      this.safeHoldReason = status.reason ?? "ASR_DEGRADED";
+      return;
+    }
+    if (status.state === "listening") {
+      this.safeHold = false;
+      this.safeHoldReason = undefined;
+    }
+  }
+
+  bindAsrProvider(provider: Pick<AsrProvider, "onStatus">): () => void {
+    return provider.onStatus((status) => {
+      this.handleAsrStatus(status);
+    });
+  }
+
+  isInSafeHold(): boolean {
+    return this.safeHold;
+  }
+
+  /**
+   * Manual override controls remain active even while ASR is degraded or
+   * router is in safe-hold (R-AU-07, R-CI-03).
+   */
+  applyManualOverride(
+    event: ManualOverrideEvent,
+    atMs: number = this.now(),
+    transitionMs = 450
+  ): ManualOverrideResult {
+    if (event.type === "PIN_NODE") {
+      if (!this.whitelist.hasNode(event.target_id)) {
+        return { accepted: false, reason: "NOT_WHITELISTED" };
+      }
+      this.pinned = true;
+      return { accepted: true, action: "PIN_NODE", target_id: event.target_id };
+    }
+    if (event.type === "FORCE_GOTO") {
+      if (!this.whitelist.hasNode(event.target_id)) {
+        return { accepted: false, reason: "NOT_WHITELISTED" };
+      }
+      return {
+        accepted: true,
+        action: "FORCE_GOTO",
+        event: {
+          type: "GOTO_NODE",
+          target_id: event.target_id,
+          transition_ms: Math.max(0, transitionMs)
+        }
+      };
+    }
+    if (event.type === "DISMISS_QA") {
+      this.activeQaId = undefined;
+      return { accepted: true, action: "DISMISS_QA" };
+    }
+    const targetNode = event.target_id ?? this.activeNodeId;
+    if (event.target_id !== undefined && !this.whitelist.hasNode(event.target_id)) {
+      return { accepted: false, reason: "NOT_WHITELISTED" };
+    }
+    if (targetNode !== undefined && this.whitelist.hasNode(targetNode)) {
+      this.undoNodeId = targetNode;
+      this.blacklistNode(targetNode, atMs);
+    }
+    return {
+      accepted: true,
+      action: "UNDO_LAST_TRANSITION",
+      ...(targetNode === undefined ? {} : { reverted_node_id: targetNode })
     };
   }
 
@@ -274,6 +382,10 @@ export class RouterEngine {
       return { kind: "HOLD", lane: "lexical", reason: "SEGMENT_ALREADY_TRIGGERED" };
     }
 
+    if (this.safeHold) {
+      return { kind: "HOLD", lane: "lexical", reason: "ASR_SAFE_HOLD" };
+    }
+
     if (this.pinned) {
       return { kind: "HOLD", lane: "lexical", reason: "PINNED" };
     }
@@ -340,6 +452,9 @@ export class RouterEngine {
       );
     }
     const atMs = options.atMs ?? this.now();
+    if (this.safeHold) {
+      return { kind: "HOLD", lane: "semantic", reason: "ASR_SAFE_HOLD" };
+    }
     if (this.pinned) {
       return { kind: "HOLD", lane: "semantic", reason: "PINNED" };
     }
