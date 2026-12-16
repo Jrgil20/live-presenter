@@ -4,6 +4,8 @@ export * from "./whitelist/whitelist.js";
 export * from "./router/lexical.js";
 export * from "./router/labeled-corpus.js";
 export * from "./router/router-provider.js";
+export * from "./router/router-prompts.js";
+export * from "./router/cloud-router-provider.js";
 export * from "./router/router-engine.js";
 export * from "./router/qa-router.js";
 export * from "./router/arbitrator.js";

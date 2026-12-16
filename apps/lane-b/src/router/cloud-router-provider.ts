@@ -1,0 +1,423 @@
+import type {
+  QaSemanticMatchDecision,
+  QaSemanticMatcher,
+  QaSemanticMatcherContext
+} from "./qa-router.js";
+import {
+  buildQaSemanticSystemPrompt,
+  buildQaSemanticUserPrompt,
+  buildSemanticRouterSystemPrompt,
+  buildSemanticRouterUserPrompt
+} from "./router-prompts.js";
+import {
+  parseRouterProviderDecision,
+  type RouterProvider,
+  type RouterProviderCallOptions,
+  type RouterProviderContext,
+  type RouterProviderDecision
+} from "./router-provider.js";
+
+export const DEFAULT_ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages";
+export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-20250514";
+export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
+export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
+export const DEFAULT_ROUTER_MAX_TOKENS = 256;
+export const DEFAULT_MIN_REVEAL_STEP_CONFIDENCE = 0.62;
+export const DEFAULT_MIN_ADVANCE_NODE_CONFIDENCE = 0.78;
+export const DEFAULT_MIN_QA_MATCH_CONFIDENCE = 0.75;
+
+export interface JsonCompletionRequest {
+  readonly systemPrompt: string;
+  readonly userPrompt: string;
+  readonly maxTokens: number;
+  readonly signal?: AbortSignal;
+}
+
+/** Provider-agnostic JSON text completion transport for cloud APIs or local SLMs. */
+export interface JsonCompletionTransport {
+  completeJson(request: JsonCompletionRequest): Promise<string>;
+}
+
+export type FetchLike = (
+  input: string | URL,
+  init?: RequestInit
+) => Promise<{
+  readonly ok: boolean;
+  readonly status: number;
+  json(): Promise<unknown>;
+  text(): Promise<string>;
+}>;
+
+export interface AnthropicTransportOptions {
+  readonly apiKey: string;
+  readonly model?: string;
+  readonly endpointUrl?: string;
+  readonly anthropicVersion?: string;
+  readonly fetchFn?: FetchLike;
+}
+
+export interface OpenAiCompatibleTransportOptions {
+  readonly apiKey: string;
+  readonly model?: string;
+  readonly baseUrl?: string;
+  readonly fetchFn?: FetchLike;
+}
+
+export interface CloudSemanticRouterOptions {
+  readonly maxTokens?: number;
+  /** Tunable §8.3 classifier confidence floor for REVEAL_STEP (not pure cosine). */
+  readonly minRevealStepConfidence?: number;
+  /** Tunable §8.3 classifier confidence floor for ADVANCE_NODE (not pure cosine). */
+  readonly minAdvanceNodeConfidence?: number;
+}
+
+export interface CloudQaMatcherOptions {
+  readonly maxTokens?: number;
+  readonly minMatchConfidence?: number;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isAbortError(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted === true) {
+    return true;
+  }
+  return error instanceof Error && error.name === "AbortError";
+}
+
+/**
+ * Extracts a JSON value from direct JSON or Markdown-fenced model output.
+ * Returns `null` on malformed text so callers fail safe to `HOLD`/`OFF_INVENTORY`.
+ */
+export function extractJsonPayload(rawText: string): unknown {
+  const trimmed = rawText.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  const fenceMatch = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  const candidate = fenceMatch?.[1]?.trim() ?? trimmed;
+  try {
+    return JSON.parse(candidate) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Anthropic Messages API JSON transport (`/v1/messages`) with explicit
+ * `max_tokens`, `temperature: 0`, and `AbortSignal` support.
+ */
+export class AnthropicJsonTransport implements JsonCompletionTransport {
+  private readonly apiKey: string;
+  private readonly model: string;
+  private readonly endpointUrl: string;
+  private readonly anthropicVersion: string;
+  private readonly fetchFn: FetchLike;
+
+  constructor(options: AnthropicTransportOptions) {
+    if (options.apiKey.trim().length === 0) {
+      throw new Error("Anthropic apiKey must not be empty");
+    }
+    this.apiKey = options.apiKey;
+    this.model = options.model ?? DEFAULT_ANTHROPIC_MODEL;
+    this.endpointUrl = options.endpointUrl ?? DEFAULT_ANTHROPIC_ENDPOINT;
+    this.anthropicVersion = options.anthropicVersion ?? "2023-06-01";
+    this.fetchFn = options.fetchFn ?? (globalThis.fetch as unknown as FetchLike);
+  }
+
+  async completeJson(request: JsonCompletionRequest): Promise<string> {
+    const response = await this.fetchFn(this.endpointUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": this.apiKey,
+        "anthropic-version": this.anthropicVersion
+      },
+      body: JSON.stringify({
+        model: this.model,
+        max_tokens: request.maxTokens,
+        temperature: 0,
+        system: request.systemPrompt,
+        messages: [{ role: "user", content: request.userPrompt }]
+      }),
+      ...(request.signal === undefined ? {} : { signal: request.signal })
+    });
+
+    if (!response.ok) {
+      throw new Error(`Anthropic HTTP ${response.status}`);
+    }
+
+    const payload = await response.json();
+    if (!isRecord(payload) || !Array.isArray(payload.content)) {
+      throw new Error("Anthropic response missing content blocks");
+    }
+    for (const block of payload.content) {
+      if (isRecord(block) && block.type === "text" && typeof block.text === "string") {
+        return block.text;
+      }
+    }
+    throw new Error("Anthropic response missing text content");
+  }
+}
+
+/**
+ * OpenAI-compatible Chat Completions JSON transport (`/chat/completions`).
+ * Works with OpenAI, Groq, Together, Gemini OpenAI-compat, or local Ollama/vLLM.
+ */
+export class OpenAiCompatibleJsonTransport implements JsonCompletionTransport {
+  private readonly apiKey: string;
+  private readonly model: string;
+  private readonly endpointUrl: string;
+  private readonly fetchFn: FetchLike;
+
+  constructor(options: OpenAiCompatibleTransportOptions) {
+    if (options.apiKey.trim().length === 0) {
+      throw new Error("OpenAI-compatible apiKey must not be empty");
+    }
+    this.apiKey = options.apiKey;
+    this.model = options.model ?? DEFAULT_OPENAI_MODEL;
+    const baseUrl = (options.baseUrl ?? DEFAULT_OPENAI_BASE_URL).replace(/\/+$/, "");
+    this.endpointUrl = `${baseUrl}/chat/completions`;
+    this.fetchFn = options.fetchFn ?? (globalThis.fetch as unknown as FetchLike);
+  }
+
+  async completeJson(request: JsonCompletionRequest): Promise<string> {
+    const response = await this.fetchFn(this.endpointUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${this.apiKey}`
+      },
+      body: JSON.stringify({
+        model: this.model,
+        max_tokens: request.maxTokens,
+        temperature: 0,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: request.systemPrompt },
+          { role: "user", content: request.userPrompt }
+        ]
+      }),
+      ...(request.signal === undefined ? {} : { signal: request.signal })
+    });
+
+    if (!response.ok) {
+      throw new Error(`OpenAI-compatible HTTP ${response.status}`);
+    }
+
+    const payload = await response.json();
+    if (!isRecord(payload) || !Array.isArray(payload.choices)) {
+      throw new Error("OpenAI-compatible response missing choices");
+    }
+    const first = payload.choices[0];
+    if (!isRecord(first) || !isRecord(first.message) || typeof first.message.content !== "string") {
+      throw new Error("OpenAI-compatible response missing message content");
+    }
+    return first.message.content;
+  }
+}
+
+/**
+ * Cloud/SLM `RouterProvider` implementation with strict JSON validation,
+ * tunable §8.3 confidence calibration floors, and fail-safe `HOLD` on errors
+ * (`R-RT-02`, `R-RT-08`, `R-RT-10`).
+ */
+export class CloudSemanticRouterProvider implements RouterProvider {
+  private readonly maxTokens: number;
+  private readonly minRevealStepConfidence: number;
+  private readonly minAdvanceNodeConfidence: number;
+
+  constructor(
+    private readonly transport: JsonCompletionTransport,
+    options: CloudSemanticRouterOptions = {}
+  ) {
+    this.maxTokens = options.maxTokens ?? DEFAULT_ROUTER_MAX_TOKENS;
+    this.minRevealStepConfidence =
+      options.minRevealStepConfidence ?? DEFAULT_MIN_REVEAL_STEP_CONFIDENCE;
+    this.minAdvanceNodeConfidence =
+      options.minAdvanceNodeConfidence ?? DEFAULT_MIN_ADVANCE_NODE_CONFIDENCE;
+  }
+
+  async decide(
+    context: RouterProviderContext,
+    options: RouterProviderCallOptions = {}
+  ): Promise<RouterProviderDecision> {
+    let rawText: string;
+    try {
+      rawText = await this.transport.completeJson({
+        systemPrompt: buildSemanticRouterSystemPrompt(),
+        userPrompt: buildSemanticRouterUserPrompt(context),
+        maxTokens: this.maxTokens,
+        ...(options.signal === undefined ? {} : { signal: options.signal })
+      });
+    } catch (error) {
+      if (isAbortError(error, options.signal)) {
+        throw error;
+      }
+      return { decision: "HOLD", reason: "PROVIDER_ERROR" };
+    }
+
+    const parsed = parseRouterProviderDecision(extractJsonPayload(rawText));
+    if (parsed === null) {
+      return { decision: "HOLD", reason: "INVALID_MODEL_JSON" };
+    }
+
+    if (parsed.decision === "ADVANCE_NODE") {
+      if (context.activeNodeId !== undefined && parsed.target_id === context.activeNodeId) {
+        return { decision: "HOLD", reason: "ALREADY_ACTIVE_NODE" };
+      }
+      if (parsed.confidence < this.minAdvanceNodeConfidence) {
+        return { decision: "HOLD", reason: "BELOW_CONFIDENCE_FLOOR" };
+      }
+      return parsed;
+    }
+
+    if (parsed.decision === "REVEAL_STEP") {
+      if (parsed.confidence < this.minRevealStepConfidence) {
+        return { decision: "HOLD", reason: "BELOW_CONFIDENCE_FLOOR" };
+      }
+      return parsed;
+    }
+
+    return parsed;
+  }
+}
+
+function parseQaSemanticDecision(raw: unknown): QaSemanticMatchDecision | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  if (raw.decision === "MATCH_QA") {
+    if (
+      typeof raw.qa_id !== "string" ||
+      raw.qa_id.length === 0 ||
+      typeof raw.confidence !== "number" ||
+      !Number.isFinite(raw.confidence) ||
+      raw.confidence < 0 ||
+      raw.confidence > 1
+    ) {
+      return null;
+    }
+    return { decision: "MATCH_QA", qa_id: raw.qa_id, confidence: raw.confidence };
+  }
+  if (raw.decision === "OFF_INVENTORY") {
+    if (raw.reason !== undefined && typeof raw.reason !== "string") {
+      return null;
+    }
+    return {
+      decision: "OFF_INVENTORY",
+      ...(raw.reason === undefined ? {} : { reason: raw.reason })
+    };
+  }
+  return null;
+}
+
+/**
+ * Optional semantic matcher for `QaRouter.evaluateQuestionAsync` (`R-CI-04`).
+ * Fails safe to `OFF_INVENTORY` on transport or parsing errors.
+ */
+export class CloudQaSemanticMatcher implements QaSemanticMatcher {
+  private readonly maxTokens: number;
+  private readonly minMatchConfidence: number;
+
+  constructor(
+    private readonly transport: JsonCompletionTransport,
+    options: CloudQaMatcherOptions = {}
+  ) {
+    this.maxTokens = options.maxTokens ?? DEFAULT_ROUTER_MAX_TOKENS;
+    this.minMatchConfidence = options.minMatchConfidence ?? DEFAULT_MIN_QA_MATCH_CONFIDENCE;
+  }
+
+  async match(
+    context: QaSemanticMatcherContext,
+    options: { readonly signal?: AbortSignal } = {}
+  ): Promise<QaSemanticMatchDecision> {
+    let rawText: string;
+    try {
+      rawText = await this.transport.completeJson({
+        systemPrompt: buildQaSemanticSystemPrompt(),
+        userPrompt: buildQaSemanticUserPrompt(context),
+        maxTokens: this.maxTokens,
+        ...(options.signal === undefined ? {} : { signal: options.signal })
+      });
+    } catch (error) {
+      if (isAbortError(error, options.signal)) {
+        throw error;
+      }
+      return { decision: "OFF_INVENTORY", reason: "PROVIDER_ERROR" };
+    }
+
+    const parsed = parseQaSemanticDecision(extractJsonPayload(rawText));
+    if (parsed === null) {
+      return { decision: "OFF_INVENTORY", reason: "INVALID_MODEL_JSON" };
+    }
+    if (parsed.decision === "MATCH_QA" && parsed.confidence < this.minMatchConfidence) {
+      return { decision: "OFF_INVENTORY", reason: "BELOW_CONFIDENCE_FLOOR" };
+    }
+    return parsed;
+  }
+}
+
+export function createJsonTransportFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  fetchFn?: FetchLike
+): JsonCompletionTransport | undefined {
+  const explicitProvider = env.ROUTER_PROVIDER?.trim().toLowerCase();
+  const anthropicKey = env.ANTHROPIC_API_KEY?.trim();
+  const openAiKey = (env.ROUTER_API_KEY ?? env.OPENAI_API_KEY)?.trim();
+
+  if (explicitProvider === "anthropic" || (explicitProvider === undefined && anthropicKey)) {
+    if (!anthropicKey) {
+      throw new Error("ANTHROPIC_API_KEY is required when ROUTER_PROVIDER=anthropic");
+    }
+    return new AnthropicJsonTransport({
+      apiKey: anthropicKey,
+      ...(env.ROUTER_MODEL ? { model: env.ROUTER_MODEL } : {}),
+      ...(env.ROUTER_BASE_URL ? { endpointUrl: env.ROUTER_BASE_URL } : {}),
+      ...(fetchFn === undefined ? {} : { fetchFn })
+    });
+  }
+
+  if (
+    explicitProvider === "openai-compatible" ||
+    explicitProvider === "openai" ||
+    (explicitProvider === undefined && openAiKey)
+  ) {
+    if (!openAiKey) {
+      throw new Error(
+        "ROUTER_API_KEY or OPENAI_API_KEY is required when ROUTER_PROVIDER=openai-compatible"
+      );
+    }
+    return new OpenAiCompatibleJsonTransport({
+      apiKey: openAiKey,
+      ...(env.ROUTER_MODEL ? { model: env.ROUTER_MODEL } : {}),
+      ...(env.ROUTER_BASE_URL ? { baseUrl: env.ROUTER_BASE_URL } : {}),
+      ...(fetchFn === undefined ? {} : { fetchFn })
+    });
+  }
+
+  if (explicitProvider !== undefined && explicitProvider.length > 0) {
+    throw new Error(`Unsupported ROUTER_PROVIDER: ${explicitProvider}`);
+  }
+  return undefined;
+}
+
+export function createCloudRouterProviderFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  fetchFn?: FetchLike,
+  options?: CloudSemanticRouterOptions
+): CloudSemanticRouterProvider | undefined {
+  const transport = createJsonTransportFromEnv(env, fetchFn);
+  return transport === undefined ? undefined : new CloudSemanticRouterProvider(transport, options);
+}
+
+export function createCloudQaMatcherFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  fetchFn?: FetchLike,
+  options?: CloudQaMatcherOptions
+): CloudQaSemanticMatcher | undefined {
+  const transport = createJsonTransportFromEnv(env, fetchFn);
+  return transport === undefined ? undefined : new CloudQaSemanticMatcher(transport, options);
+}
