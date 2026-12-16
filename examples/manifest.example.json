@@ -1,0 +1,231 @@
+{
+  "meta": {
+    "presentation_id": "demo-pitch-5min",
+    "title": "Live Presenter — Demo Pitch (5 min)",
+    "speaker": "Jesús Gil",
+    "created_at": "2026-12-16T12:00:00Z",
+    "embedding_model": "placeholder-embedding-model",
+    "domain_context": "Technical pitch for Live Presenter, an AI copilot that navigates a pre-compiled 2.5D scene graph in real time from the speaker's voice. Covers the problem with static slides, the precompute-and-route architecture, design latency numbers and closed-inventory safety.",
+    "glossary_bias": [
+      "Chad: República del Chad",
+      "cold-start",
+      "embedding",
+      "fallback",
+      "pipeline",
+      "Live Build",
+      "Zero Unseen Flows",
+      "RouterProvider",
+      "HUD"
+    ],
+    "voice_triggers": [
+      { "phrase": "veamos los números", "action": "GOTO_NODE", "target_id": "node_metrics" },
+      { "phrase": "siguiente punto", "action": "REVEAL_STEP" },
+      { "phrase": "volver atrás", "action": "UNDO_LAST_TRANSITION" }
+    ]
+  },
+  "nodes": [
+    {
+      "topic_id": "node_intro",
+      "title": "Live Presenter",
+      "semantic_anchors": [
+        "tesis central",
+        "de generar presentaciones a presentar dinámicamente con IA",
+        "orquestación no lineal guiada por voz"
+      ],
+      "spatial": { "x": 0, "y": 0, "z": 0, "tilt_deg": 0 },
+      "connected_to": ["node_problem"],
+      "steps": [
+        {
+          "step_id": "step_intro_heading",
+          "trigger_phrases": ["empecemos por la idea"],
+          "component_type": "heading",
+          "payload": {
+            "title": "Live Presenter",
+            "subtitle": "Presentar en vivo, no solo generar diapositivas"
+          }
+        },
+        {
+          "step_id": "step_intro_thesis",
+          "trigger_keywords": ["propuesta", "valor"],
+          "trigger_phrases": ["la propuesta de valor"],
+          "component_type": "metric_card",
+          "payload": {
+            "label": "Propuesta de valor",
+            "value": "Presentar dinámicamente con IA",
+            "detail": "El sistema escucha, interpreta la intención y ensambla activos pre-aprobados en vivo"
+          }
+        }
+      ],
+      "trigger_phrases": ["empecemos", "introducción"]
+    },
+    {
+      "topic_id": "node_problem",
+      "title": "El problema",
+      "semantic_anchors": [
+        "las herramientas de IA actuales automatizan la creación previa de diapositivas estáticas",
+        "la ejecución en vivo sigue siendo rígida y lineal",
+        "improvisar el orden o entrar en Q&A rompe el ritmo"
+      ],
+      "spatial": { "x": 4.5, "y": 0.4, "z": -1.2, "tilt_deg": -3 },
+      "connected_to": ["node_intro", "node_arch"],
+      "steps": [
+        {
+          "step_id": "step_problem_heading",
+          "component_type": "heading",
+          "payload": {
+            "title": "El problema",
+            "subtitle": "Diapositivas estáticas en un discurso no lineal"
+          }
+        },
+        {
+          "step_id": "step_problem_image",
+          "trigger_keywords": ["ritmo", "búsqueda manual"],
+          "trigger_phrases": ["cuando el ponente salta de un punto a otro"],
+          "component_type": "image",
+          "payload": {
+            "caption": "Saltar de Tema 1 a Tema 4 o improvisar una respuesta rompe el ritmo",
+            "asset_url": "assets/problem-static-deck.png"
+          }
+        }
+      ],
+      "trigger_phrases": ["el problema", "cuál es el problema"]
+    },
+    {
+      "topic_id": "node_arch",
+      "title": "Arquitectura en dos tiempos",
+      "semantic_anchors": [
+        "pre-cómputo offline del manifiesto de escena",
+        "router semántico en vivo de dos carriles",
+        "RouterProvider agnóstico del proveedor",
+        "Zero Unseen Flows e inventario cerrado"
+      ],
+      "spatial": { "x": 9, "y": -0.3, "z": -2.4, "tilt_deg": 2 },
+      "connected_to": ["node_problem", "node_metrics"],
+      "steps": [
+        {
+          "step_id": "step_arch_heading",
+          "component_type": "heading",
+          "payload": {
+            "title": "Arquitectura en dos tiempos",
+            "subtitle": "Pre-cómputo offline + orquestación en vivo"
+          }
+        },
+        {
+          "step_id": "step_arch_code",
+          "trigger_keywords": ["manifiesto", "router", "carriles"],
+          "trigger_phrases": ["cómo funciona el router"],
+          "component_type": "code_block",
+          "payload": {
+            "language": "text",
+            "code": "offline: manifest.json + embeddings + assets aprobados\nlive:    ASR con sesgo de dominio -> router (léxico + semántico) -> whitelist -> renderer"
+          }
+        },
+        {
+          "step_id": "step_arch_chart",
+          "trigger_keywords": ["latencia", "ventana"],
+          "trigger_phrases": ["la latencia de diseño"],
+          "component_type": "micro_3d_chart",
+          "payload": {
+            "title": "Presupuesto de latencia (diseño)",
+            "unit": "ms",
+            "series": [
+              { "label": "VAD / LISTENING", "value": 150 },
+              { "label": "Transcripción + embedding", "value": 350 },
+              { "label": "Router + histéresis", "value": 200 }
+            ]
+          }
+        }
+      ],
+      "trigger_phrases": ["pasemos a la arquitectura", "cómo funciona"]
+    },
+    {
+      "topic_id": "node_metrics",
+      "title": "Métricas de diseño",
+      "semantic_anchors": [
+        "métricas de costos y latencia",
+        "ciclo completo de 500 a 700 ms",
+        "latencia percibida menor a 100 ms con enmascaramiento",
+        "60 FPS estables en portátiles de sala"
+      ],
+      "spatial": { "x": 13.5, "y": 0.5, "z": -3.6, "tilt_deg": -2 },
+      "connected_to": ["node_arch"],
+      "steps": [
+        {
+          "step_id": "step_metrics_heading",
+          "component_type": "heading",
+          "payload": {
+            "title": "Métricas de diseño",
+            "subtitle": "Objetivos, no benchmarks medidos"
+          }
+        },
+        {
+          "step_id": "step_metrics_latency",
+          "trigger_keywords": ["latencia", "500", "700"],
+          "trigger_phrases": ["la latencia percibida"],
+          "component_type": "metric_card",
+          "payload": {
+            "label": "Ciclo VAD -> ASR -> router",
+            "value": "500–700 ms",
+            "detail": "Latencia percibida < 100 ms mediante las fases LISTENING / ANTICIPATING / TRANSITIONING"
+          }
+        },
+        {
+          "step_id": "step_metrics_inventory",
+          "trigger_keywords": ["inventario", "whitelist"],
+          "trigger_phrases": ["el inventario cerrado"],
+          "component_type": "metric_card",
+          "payload": {
+            "label": "Generación en vivo",
+            "value": "0 activos no aprobados",
+            "detail": "Zero Unseen Flows: solo se orquestan nodos, pasos y tarjetas del manifiesto"
+          }
+        }
+      ],
+      "trigger_phrases": ["veamos los números", "métricas"]
+    }
+  ],
+  "qa_bank": [
+    {
+      "qa_id": "qa_latency",
+      "question_patterns": [
+        "¿Cuánto tarda en reaccionar?",
+        "¿Cuál es la latencia real?",
+        "¿No se nota un retraso en pantalla?"
+      ],
+      "card_payload": {
+        "title": "Latencia en vivo",
+        "key_fact": "Ciclo VAD -> ASR -> router de 500–700 ms; latencia percibida < 100 ms gracias al enmascaramiento en tres fases",
+        "visual_asset_url": "assets/qa/latency-budget.png",
+        "source": "Propuesta §7"
+      }
+    },
+    {
+      "qa_id": "qa_offline",
+      "question_patterns": [
+        "¿Funciona sin internet?",
+        "¿Se puede usar local y offline?",
+        "¿Qué pasa en una sala sin conexión?"
+      ],
+      "card_payload": {
+        "title": "Modo local y offline",
+        "key_fact": "RouterProvider desacoplado: API rápida en el MVP; inferencia local con SLMs queda como fase posterior",
+        "visual_asset_url": "assets/qa/router-provider.png",
+        "source": "Propuesta §11.1"
+      }
+    },
+    {
+      "qa_id": "qa_hallucination",
+      "question_patterns": [
+        "¿La IA puede inventar una diapositiva en vivo?",
+        "¿Qué pasa si preguntan algo fuera de la base?",
+        "¿Cómo garantizan el control del ponente?"
+      ],
+      "card_payload": {
+        "title": "Zero Unseen Flows",
+        "key_fact": "Inventario cerrado: la IA en vivo solo orquesta activos aprobados; fuera de base sugiere en el HUD o muestra una tarjeta de respaldo pre-aprobada",
+        "visual_asset_url": "assets/qa/closed-inventory.png",
+        "source": "Propuesta §5.7, §6"
+      }
+    }
+  ]
+}

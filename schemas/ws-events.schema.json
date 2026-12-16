@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Jrgil20/live-presenter/schemas/ws-events.schema.json",
+  "title": "Live Presenter WebSocket Event",
+  "description": "Single JSON message on the backend <-> visual client state bus. Working contract version 0.1.0 (2026-12-16). Derived from proposal section 8.2. Every message is discriminated by 'type'.",
+  "oneOf": [
+    { "$ref": "#/$defs/audio_vad_state" },
+    { "$ref": "#/$defs/intent_candidate" },
+    { "$ref": "#/$defs/state_transition" },
+    { "$ref": "#/$defs/manual_override" }
+  ],
+  "$defs": {
+    "audio_vad_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "rms_level"],
+      "properties": {
+        "type": { "const": "LISTENING" },
+        "rms_level": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "intent_candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "candidate_node_id", "confidence"],
+      "properties": {
+        "type": { "const": "ANTICIPATING" },
+        "candidate_node_id": { "type": "string", "minLength": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "state_transition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "target_id", "transition_ms"],
+          "properties": {
+            "type": { "const": "GOTO_NODE" },
+            "target_id": { "type": "string", "minLength": 1 },
+            "transition_ms": { "type": "number", "minimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "target_id", "step_index", "transition_ms"],
+          "properties": {
+            "type": { "const": "REVEAL_STEP" },
+            "target_id": { "type": "string", "minLength": 1 },
+            "step_index": { "type": "integer", "minimum": 0 },
+            "transition_ms": { "type": "number", "minimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "target_id", "transition_ms"],
+          "properties": {
+            "type": { "const": "SHOW_QA_CARD" },
+            "target_id": { "type": "string", "minLength": 1 },
+            "transition_ms": { "type": "number", "minimum": 0 }
+          }
+        }
+      ]
+    },
+    "manual_override": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "target_id"],
+          "properties": {
+            "type": { "const": "PIN_NODE" },
+            "target_id": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "target_id"],
+          "properties": {
+            "type": { "const": "FORCE_GOTO" },
+            "target_id": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "DISMISS_QA" },
+            "target_id": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": {
+            "type": { "const": "UNDO_LAST_TRANSITION" },
+            "target_id": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+[
+  { "type": "LISTENING", "rms_level": 0.42 },
+  { "type": "ANTICIPATING", "candidate_node_id": "node_metrics", "confidence": 0.78 },
+  { "type": "GOTO_NODE", "target_id": "node_metrics", "transition_ms": 450 },
+  { "type": "REVEAL_STEP", "target_id": "node_metrics", "step_index": 0, "transition_ms": 450 },
+  { "type": "SHOW_QA_CARD", "target_id": "qa_latency", "transition_ms": 450 },
+  { "type": "DISMISS_QA" },
+  { "type": "PIN_NODE", "target_id": "node_metrics" },
+  { "type": "UNDO_LAST_TRANSITION" },
+  { "type": "FORCE_GOTO", "target_id": "node_arch" }
+]
