@@ -58,7 +58,8 @@ export function matchLexicalDecision(
   manifest: Manifest,
   whitelist: Whitelist,
   transcript: string,
-  activeNodeId?: string
+  activeNodeId?: string,
+  activeStepIndex = 0
 ): LexicalDecision {
   const tokens = tokenize(normalizeTranscript(transcript));
   if (tokens.length === 0) {
@@ -85,8 +86,13 @@ export function matchLexicalDecision(
       continue;
     }
     const activeNode = whitelist.getNode(activeNodeId);
-    const nextIndex = activeNode === undefined ? -1 : activeNode.steps.length > 0 ? 0 : -1;
-    if (nextIndex >= 0) {
+    const nextIndex =
+      activeNode === undefined
+        ? -1
+        : activeStepIndex >= 0 && activeStepIndex < activeNode.steps.length
+          ? activeStepIndex
+          : -1;
+    if (nextIndex >= 0 && whitelist.hasStep(activeNodeId, nextIndex)) {
       return {
         kind: "PRELOAD",
         candidate: { action: "REVEAL_STEP", target_id: activeNodeId, step_index: nextIndex, phrase: trigger.phrase, source: "voice_trigger" }

@@ -2,6 +2,8 @@ export * from "./contracts/events.js";
 export * from "./contracts/manifest.js";
 export * from "./whitelist/whitelist.js";
 export * from "./router/lexical.js";
+export * from "./router/router-provider.js";
+export * from "./router/router-engine.js";
 export * from "./state/active-state-sync.js";
 export * from "./audio/pcm.js";
 export * from "./audio/drop-oldest-buffer.js";

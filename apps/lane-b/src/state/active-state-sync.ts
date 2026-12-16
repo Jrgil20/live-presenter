@@ -27,7 +27,13 @@ export class ActiveStateSyncTracker {
     if (event.undo_node_id !== undefined && !this.whitelist.hasNode(event.undo_node_id)) {
       return { accepted: false, reason: "NOT_WHITELISTED" };
     }
-    if (!this.whitelist.hasStep(event.active_node_id, event.active_step_index)) {
+    const activeNode = this.whitelist.getNode(event.active_node_id);
+    if (
+      activeNode === undefined ||
+      !Number.isInteger(event.active_step_index) ||
+      event.active_step_index < 0 ||
+      event.active_step_index > activeNode.steps.length
+    ) {
       return { accepted: false, reason: "NOT_WHITELISTED" };
     }
     this.lastStateVersion = event.state_version;
