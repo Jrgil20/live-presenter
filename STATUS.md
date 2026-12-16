@@ -9,7 +9,9 @@ This repository currently holds only the specification, agent rules and contract
 - Agent guide (`AGENTS.md`) with symlinked tool entry points.
 - Rules split by concern with stable `R-*` IDs (`rules/`).
 - Structured docs (`docs/01`–`08`) and Proposed ADRs (`docs/adr/`).
-- Working JSON Schemas `0.1.0` for manifest and WebSocket events (`schemas/`).
+- Working JSON Schemas `0.2.0` for manifest and WebSocket events (`schemas/`).
+- Joint decisions `D-01`–`D-04` resolved (state authority, transcript/state-sync events, trigger precedence + manifest approval + `C1`–`C7`, pnpm workspace layout) and recorded in `docs/10-ai-usage.md`.
+- `pnpm-workspace.yaml` scaffold for `packages/contracts`, `apps/lane-a`, `apps/lane-b`.
 - Reference manifest with 4 nodes + 3 Q&A cards and an event sequence example (`examples/`).
 - Zero-dependency contract validation (`scripts/check_contracts.py`).
 

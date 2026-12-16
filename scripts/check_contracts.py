@@ -157,6 +157,9 @@ def check_manifest_semantics(manifest: dict, label: str) -> None:
     qa_bank = manifest.get("qa_bank", [])
     meta = manifest.get("meta", {})
 
+    if meta.get("approved") is not True:
+        fail(f"{label}: meta.approved must be true for a live-loadable manifest (R-CI-02)")
+
     node_ids = [node.get("topic_id") for node in nodes]
     if len(node_ids) != len(set(node_ids)):
         fail(f"{label}: duplicate topic_id values")
@@ -210,6 +213,7 @@ def check_event_semantics(events: list, manifest: dict, label: str) -> None:
     CHECKS += 1
     node_ids = {node.get("topic_id") for node in manifest.get("nodes", [])}
     qa_ids = {card.get("qa_id") for card in manifest.get("qa_bank", [])}
+    last_state_version = -1
     for index, event in enumerate(events):
         if not isinstance(event, dict):
             continue
@@ -226,6 +230,20 @@ def check_event_semantics(events: list, manifest: dict, label: str) -> None:
             node = next((n for n in manifest.get("nodes", []) if n.get("topic_id") == target_id), None)
             if node is not None and isinstance(step_index, int) and step_index >= len(node.get("steps", [])):
                 fail(f"{label}[{index}]: REVEAL_STEP step_index {step_index} out of range for {target_id!r}")
+        if event_type == "ACTIVE_STATE_SYNC":
+            if event.get("active_node_id") not in node_ids:
+                fail(f"{label}[{index}]: ACTIVE_STATE_SYNC active_node_id {event.get('active_node_id')!r} is not a manifest node")
+            active_qa_id = event.get("active_qa_id")
+            if active_qa_id is not None and active_qa_id not in qa_ids:
+                fail(f"{label}[{index}]: ACTIVE_STATE_SYNC active_qa_id {active_qa_id!r} is not a manifest qa_id")
+            undo_node_id = event.get("undo_node_id")
+            if undo_node_id is not None and undo_node_id not in node_ids:
+                fail(f"{label}[{index}]: ACTIVE_STATE_SYNC undo_node_id {undo_node_id!r} is not a manifest node")
+            version = event.get("state_version")
+            if isinstance(version, int) and version <= last_state_version:
+                fail(f"{label}[{index}]: ACTIVE_STATE_SYNC state_version {version} is not strictly increasing")
+            if isinstance(version, int):
+                last_state_version = version
 
 
 def check_markdown_links() -> None:

@@ -1,11 +1,11 @@
 # Schemas
 
-Normative shared contract between Lane A (frontend/HUD) and Lane B (audio/router/whitelist). Working version `0.1.0` (2026-12-16).
+Normative shared contract between Lane A (frontend/HUD) and Lane B (audio/router/whitelist). Working version `0.2.0` (2026-12-16).
 
 | File | Validates | Doc |
 | --- | --- | --- |
 | [`manifest.schema.json`](./manifest.schema.json) | Offline scene manifest: `meta`, `nodes[]`, `qa_bank[]` | [`docs/03-data-contracts.md`](../docs/03-data-contracts.md) |
-| [`ws-events.schema.json`](./ws-events.schema.json) | Single state-bus message: `LISTENING`, `ANTICIPATING`, `GOTO_NODE`, `REVEAL_STEP`, `SHOW_QA_CARD`, `PIN_NODE`, `FORCE_GOTO`, `DISMISS_QA`, `UNDO_LAST_TRANSITION` | [`docs/03-data-contracts.md`](../docs/03-data-contracts.md) |
+| [`ws-events.schema.json`](./ws-events.schema.json) | Single state-bus message: `LISTENING`, `TRANSCRIPT_UPDATE`, `ANTICIPATING`, `GOTO_NODE`, `REVEAL_STEP`, `SHOW_QA_CARD`, `PIN_NODE`, `FORCE_GOTO`, `DISMISS_QA`, `UNDO_LAST_TRANSITION`, `ACTIVE_STATE_SYNC` | [`docs/03-data-contracts.md`](../docs/03-data-contracts.md) |
 
 ## Rules
 

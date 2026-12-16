@@ -20,5 +20,5 @@ The router is a stability system first and a classifier second. When unsure, it 
 
 ## Open calibration points
 
-- Precedence between `trigger_phrases` ("force an immediate jump", §8.1) and Accept-to-Advance (§6) is unresolved; see `docs/07-open-questions-and-risks.md`. Working default: every visual advance follows `R-RT-09`; explicit `UNDO_LAST_TRANSITION` and manual overrides always execute.
+- Precedence between `trigger_phrases` ("force an immediate jump", §8.1) and Accept-to-Advance (§6) is resolved by `D-03` (`docs/10-ai-usage.md`): verbal triggers preload a candidate in the HUD and every visual advance follows `R-RT-09`; explicit `UNDO_LAST_TRANSITION` and manual overrides always execute.
 - Internal router label `ADVANCE_NODE` (§8.3) maps to the visual event `GOTO_NODE` (§8.2).

@@ -5,6 +5,9 @@
     "speaker": "Jesús Gil",
     "created_at": "2026-12-16T12:00:00Z",
     "embedding_model": "placeholder-embedding-model",
+    "approved": true,
+    "approved_by": "Jesús Gil, Jeaneth Hernández",
+    "approved_at": "2026-12-16T12:00:00Z",
     "domain_context": "Technical pitch for Live Presenter, an AI copilot that navigates a pre-compiled 2.5D scene graph in real time from the speaker's voice. Covers the problem with static slides, the precompute-and-route architecture, design latency numbers and closed-inventory safety.",
     "glossary_bias": [
       "Chad: República del Chad",

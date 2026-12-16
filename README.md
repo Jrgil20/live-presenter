@@ -6,7 +6,7 @@ Real-time AI presentation copilot that turns a speaker's voice into a non-linear
 
 ## Status
 
-**Specification and rules scaffold only (2026-12-16).** No application code yet. The contract schemas are working version `0.1.0` and are frozen before implementation starts. See [`STATUS.md`](./STATUS.md) and [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md).
+**Specification and rules scaffold only (2026-12-16).** No application code yet. The contract schemas are working version `0.2.0` and are frozen before implementation starts. See [`STATUS.md`](./STATUS.md) and [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md).
 
 ## Authors & collaborators
 
@@ -70,6 +70,7 @@ live-presenter/
 ├── rules/                 # Hard invariants with stable R-* rule IDs
 ├── schemas/               # Normative JSON Schemas: manifest + WebSocket events
 ├── examples/              # Reference manifest (4 nodes + 3 QA cards) and event sequence
+├── pnpm-workspace.yaml    # Planned workspace: packages/contracts, apps/lane-a, apps/lane-b
 ├── scripts/               # Zero-dependency contract checks
 └── .agents/skills/        # Project skill runbook for agents
 ```

@@ -2,10 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Jrgil20/live-presenter/schemas/manifest.schema.json",
   "title": "Live Presenter Scene Manifest",
-  "description": "Pre-compiled scene manifest for Live Presenter. Working contract version 0.1.0 (2026-12-16). Derived from proposal section 8.1. Fields described in prose only are marked [assumption].",
+  "description": "Pre-compiled scene manifest for Live Presenter. Working contract version 0.2.0 (2026-12-16). Derived from proposal section 8.1. Fields described in prose only are marked [assumption].",
   "type": "object",
   "additionalProperties": false,
-  "required": ["meta", "nodes", "qa_bank"],
+  "required": [
+    "meta",
+    "nodes",
+    "qa_bank"
+  ],
   "properties": {
     "meta": {
       "type": "object",
@@ -18,7 +22,10 @@
         "embedding_model",
         "domain_context",
         "glossary_bias",
-        "voice_triggers"
+        "voice_triggers",
+        "approved",
+        "approved_by",
+        "approved_at"
       ],
       "properties": {
         "presentation_id": {
@@ -59,6 +66,20 @@
           "items": {
             "$ref": "#/$defs/voice_trigger"
           }
+        },
+        "approved": {
+          "type": "boolean",
+          "description": "True only after the speaker approved 100% of the visual inventory (R-CI-02). Live sessions reject manifests where this is not true."
+        },
+        "approved_by": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Person(s) who approved the inventory."
+        },
+        "approved_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 timestamp of inventory approval."
         }
       }
     },
@@ -80,7 +101,10 @@
     "voice_trigger": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["phrase", "action"],
+      "required": [
+        "phrase",
+        "action"
+      ],
       "properties": {
         "phrase": {
           "type": "string",
@@ -89,7 +113,12 @@
         },
         "action": {
           "type": "string",
-          "enum": ["GOTO_NODE", "REVEAL_STEP", "UNDO_LAST_TRANSITION"]
+          "enum": [
+            "GOTO_NODE",
+            "REVEAL_STEP",
+            "UNDO_LAST_TRANSITION"
+          ],
+          "description": "GOTO_NODE and REVEAL_STEP preload the candidate for confirmation (R-RT-09); UNDO_LAST_TRANSITION executes immediately."
         },
         "target_id": {
           "type": "string",
@@ -130,12 +159,25 @@
         "spatial": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["x", "y", "z", "tilt_deg"],
+          "required": [
+            "x",
+            "y",
+            "z",
+            "tilt_deg"
+          ],
           "properties": {
-            "x": { "type": "number" },
-            "y": { "type": "number" },
-            "z": { "type": "number" },
-            "tilt_deg": { "type": "number" }
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            },
+            "tilt_deg": {
+              "type": "number"
+            }
           }
         },
         "connected_to": {
@@ -158,14 +200,18 @@
             "type": "string",
             "minLength": 1
           },
-          "description": "Local deterministic verbal triggers for an immediate jump to this node."
+          "description": "Local deterministic verbal triggers; they preload the candidate in the HUD and still require confirmation under R-RT-09."
         }
       }
     },
     "step": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["step_id", "component_type", "payload"],
+      "required": [
+        "step_id",
+        "component_type",
+        "payload"
+      ],
       "properties": {
         "step_id": {
           "type": "string",
@@ -187,7 +233,13 @@
         },
         "component_type": {
           "type": "string",
-          "enum": ["heading", "metric_card", "code_block", "micro_3d_chart", "image"]
+          "enum": [
+            "heading",
+            "metric_card",
+            "code_block",
+            "micro_3d_chart",
+            "image"
+          ]
         },
         "payload": {
           "type": "object",
@@ -198,7 +250,11 @@
     "qa_card": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["qa_id", "question_patterns", "card_payload"],
+      "required": [
+        "qa_id",
+        "question_patterns",
+        "card_payload"
+      ],
       "properties": {
         "qa_id": {
           "type": "string",
@@ -215,7 +271,9 @@
         "card_payload": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["title"],
+          "required": [
+            "title"
+          ],
           "properties": {
             "title": {
               "type": "string",
