@@ -1,3 +1,4 @@
+import type { AudioRole } from "../audio/streams.js";
 import type { ActiveStateSyncEvent, TranscriptUpdateEvent } from "../contracts/events.js";
 import type { Manifest } from "../contracts/manifest.js";
 import { ActiveStateSyncTracker, type ActiveStateSyncResult } from "../state/active-state-sync.js";
@@ -64,6 +65,7 @@ export interface RouterEvaluateOptions {
   readonly atMs?: number;
   readonly segmentId?: string;
   readonly isFinal?: boolean;
+  readonly role?: AudioRole;
 }
 
 interface SegmentLexicalState {
@@ -189,16 +191,22 @@ export class RouterEngine {
 
   evaluateTranscript(
     frame: TranscriptUpdateEvent,
-    options: Pick<RouterEvaluateOptions, "atMs"> = {}
+    options: Pick<RouterEvaluateOptions, "atMs" | "role"> = {}
   ): RouterResult {
     return this.evaluateLexical(frame.text, {
       ...(options.atMs === undefined ? {} : { atMs: options.atMs }),
+      ...(options.role === undefined ? {} : { role: options.role }),
       segmentId: frame.segment_id,
       isFinal: frame.is_final
     });
   }
 
   evaluateLexical(transcript: string, options: RouterEvaluateOptions = {}): RouterResult {
+    if (options.role !== undefined && options.role !== "mic_presenter") {
+      throw new Error(
+        `Role isolation violation: ${options.role} cannot drive presenter nodes or steps (R-AU-01/R-AU-02)`
+      );
+    }
     const atMs = options.atMs ?? this.now();
     const segmentId = options.segmentId;
     const isFinal = options.isFinal;
@@ -326,6 +334,11 @@ export class RouterEngine {
     transcriptSentences: readonly string[],
     options: RouterEvaluateOptions = {}
   ): Promise<RouterResult> {
+    if (options.role !== undefined && options.role !== "mic_presenter") {
+      throw new Error(
+        `Role isolation violation: ${options.role} cannot drive presenter nodes or steps (R-AU-01/R-AU-02)`
+      );
+    }
     const atMs = options.atMs ?? this.now();
     if (this.pinned) {
       return { kind: "HOLD", lane: "semantic", reason: "PINNED" };

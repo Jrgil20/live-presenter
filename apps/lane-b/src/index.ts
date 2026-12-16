@@ -5,6 +5,7 @@ export * from "./router/lexical.js";
 export * from "./router/labeled-corpus.js";
 export * from "./router/router-provider.js";
 export * from "./router/router-engine.js";
+export * from "./router/qa-router.js";
 export * from "./state/active-state-sync.js";
 export * from "./audio/pcm.js";
 export * from "./audio/drop-oldest-buffer.js";
