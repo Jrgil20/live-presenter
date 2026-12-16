@@ -6,7 +6,7 @@ Real-time AI presentation copilot that turns a speaker's voice into a non-linear
 
 ## Status
 
-**Specification and rules scaffold only (2026-12-16).** No application code yet. The contract schemas are working version `0.1.0` and are frozen before implementation starts. See [`STATUS.md`](./STATUS.md) and [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md).
+**Specification and rules scaffold only (2026-12-16).** No application code yet. The contract schemas are working version `0.2.0` and are frozen before implementation starts. See [`STATUS.md`](./STATUS.md) and [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md).
 
 ## Authors & collaborators
 
@@ -65,11 +65,12 @@ live-presenter/
 ├── STATUS.md              # Current project status and next step
 ├── docs/                  # Structured specifications derived from the proposal
 │   ├── 00-proposal-original.md
-│   ├── 01-vision-and-scope.md ... 08-glossary.md
+│   ├── 01-vision-and-scope.md ... 10-ai-usage.md
 │   └── adr/               # Architecture Decision Records (Proposed)
 ├── rules/                 # Hard invariants with stable R-* rule IDs
 ├── schemas/               # Normative JSON Schemas: manifest + WebSocket events
 ├── examples/              # Reference manifest (4 nodes + 3 QA cards) and event sequence
+├── pnpm-workspace.yaml    # Planned workspace: packages/contracts, apps/lane-a, apps/lane-b
 ├── scripts/               # Zero-dependency contract checks
 └── .agents/skills/        # Project skill runbook for agents
 ```
@@ -83,7 +84,7 @@ live-presenter/
 | Dual-stream audio + two-lane router with `HOLD`/`UNKNOWN` | Heavy GLTF/shaders (2.5D cards + parallax suffice) |
 | Accept-to-Advance in HUD; auto-advance only in guided lane (~400 ms countdown) | 100% local SLM inference (cloud API via `RouterProvider` in MVP) |
 
-Lane split: **Lane A** frontend/HUD (Jean) and **Lane B** audio/router/whitelist (Jesús), meeting at the four shared event families in [`docs/03-data-contracts.md`](./docs/03-data-contracts.md). Details: [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md).
+Lane split: **Lane A** frontend/HUD (Jean) and **Lane B** audio/router/whitelist (Jesús), meeting at the shared events in [`docs/03-data-contracts.md`](./docs/03-data-contracts.md). Details: [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md).
 
 ## Documentation index
 
@@ -97,9 +98,13 @@ Lane split: **Lane A** frontend/HUD (Jean) and **Lane B** audio/router/whitelist
 | [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) | MVP phases, one-afternoon plan, lane division, definition of done |
 | [`docs/07-open-questions-and-risks.md`](./docs/07-open-questions-and-risks.md) | Nine risks with mitigations, technical gaps, contract inconsistencies |
 | [`docs/08-glossary.md`](./docs/08-glossary.md) | Bilingual project glossary |
+| [`docs/09-competitive-review.md`](./docs/09-competitive-review.md) | Competitor evidence, spec review and interruption rehearsal |
+| [`docs/10-ai-usage.md`](./docs/10-ai-usage.md) | AI governance, audit findings and live Jesús + Jean decision ledger |
 | [`rules/`](./rules/README.md) | Normative rules (`R-CI`, `R-AU`, `R-RT`, `R-UI`, `R-SC`) |
 | [`docs/adr/`](./docs/adr/README.md) | Decision records, currently Proposed |
 
 ## Contributing
 
 Read [`AGENTS.md`](./AGENTS.md) and the rules under [`rules/`](./rules/README.md) before changing anything. Artifacts are written in English; verbatim Spanish trigger phrases stay in Spanish. Commits use Conventional Commits. Never commit secrets, API keys or personal paths.
+
+Contributors using AI coding agents may optionally install companion skills from [Jrgil20/dev-ai-toolkit](https://github.com/Jrgil20/dev-ai-toolkit) (not required to clone, validate or contribute; see [`docs/10-ai-usage.md`](./docs/10-ai-usage.md)).

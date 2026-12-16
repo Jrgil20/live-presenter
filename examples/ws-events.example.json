@@ -1,11 +1,19 @@
 [
   { "type": "LISTENING", "rms_level": 0.42 },
+  { "type": "TRANSCRIPT_UPDATE", "segment_id": "seg_001", "text": "veamos los", "is_final": false, "language": "es", "active_phrases": ["veamos los números"] },
+  { "type": "TRANSCRIPT_UPDATE", "segment_id": "seg_001", "text": "veamos los números", "is_final": true, "language": "es", "active_phrases": ["veamos los números"] },
   { "type": "ANTICIPATING", "candidate_node_id": "node_metrics", "confidence": 0.78 },
   { "type": "GOTO_NODE", "target_id": "node_metrics", "transition_ms": 450 },
+  { "type": "ACTIVE_STATE_SYNC", "state_version": 1, "active_node_id": "node_metrics", "active_step_index": 0, "pinned": false },
   { "type": "REVEAL_STEP", "target_id": "node_metrics", "step_index": 0, "transition_ms": 450 },
+  { "type": "ACTIVE_STATE_SYNC", "state_version": 2, "active_node_id": "node_metrics", "active_step_index": 1, "pinned": false },
   { "type": "SHOW_QA_CARD", "target_id": "qa_latency", "transition_ms": 450 },
+  { "type": "ACTIVE_STATE_SYNC", "state_version": 3, "active_node_id": "node_metrics", "active_step_index": 1, "active_qa_id": "qa_latency", "pinned": false },
   { "type": "DISMISS_QA" },
   { "type": "PIN_NODE", "target_id": "node_metrics" },
+  { "type": "ACTIVE_STATE_SYNC", "state_version": 4, "active_node_id": "node_metrics", "active_step_index": 1, "pinned": true },
   { "type": "UNDO_LAST_TRANSITION" },
-  { "type": "FORCE_GOTO", "target_id": "node_arch" }
+  { "type": "ACTIVE_STATE_SYNC", "state_version": 5, "active_node_id": "node_arch", "active_step_index": 2, "pinned": false, "undo_node_id": "node_metrics" },
+  { "type": "FORCE_GOTO", "target_id": "node_arch" },
+  { "type": "ACTIVE_STATE_SYNC", "state_version": 6, "active_node_id": "node_arch", "active_step_index": 0, "pinned": false }
 ]

@@ -56,6 +56,7 @@ OFFLINE (compile time)                          LIVE (run time)
 - Capture requests `echoCancellation: true` and `noiseSuppression: true` (`R-AU-04`, §11.3).
 - **ASR bias:** incremental low-latency transcription with keyphrase prompting / vocabulary boosting injecting `meta.glossary_bias` and key entities. Supports Spanish/English code-switching natively (`R-AU-05`).
 - **VAD:** local voice-activity detection emits `AUDIO_VAD_STATE` (`type: "LISTENING"`, `rms_level`) during the 0–150 ms window (`R-AU-06`).
+- **Provider posture (`D-06`):** `AsrProvider` stays provider-agnostic and the MVP primary ASR is a streaming multilingual provider with domain bias (`domain_context`, `glossary_bias`) and partial/final frames sharing `segment_id` (`TRANSCRIPT_UPDATE`). The previous `faster-whisper small` batch PoC is not the live primary; a local `faster-whisper` adapter is optional only with short overlapping windows, domain prompt and measured latency. Capture uses near-field `mic_presenter` plus PTT `mic_qa` with mandatory echo/noise constraints; VAD/chunking uses fast local VAD, short overlapping windows and bounded drop-oldest buffers (no blocking back-pressure or 20 s chunks).
 
 ## Router architecture
 
@@ -98,8 +99,9 @@ Fluidity rules: interruptible springs redirect mid-flight if the speaker changes
 
 - Backend orchestrator and visual client exchange lightweight JSON messages over WebSocket (`docs/03-data-contracts.md`), decoupling inference from the 60 FPS animation loop.
 - **Public screen:** minimalist 2.5D canvas, live-build reveals, fluid camera, instant Q&A backup cards, zero technical controls or teleprompter traces.
-- **Speaker HUD:** interactive node graph, bilingual streaming transcript with active phrases highlighted, private candidate preview, pending steps indicator, prominent `UNDO`, `PIN` and force buttons. Responsive web version operable from a smartphone over LAN WebSocket when the main machine is occupied mirroring to the projector.
+- **Speaker HUD:** interactive node graph, bilingual streaming transcript with active phrases highlighted, private candidate preview, pending steps indicator, prominent `UNDO`, `PIN` and force buttons. Two same-origin windows on the main machine: `/hud` (speaker) and `/stage` (projector); a responsive smartphone HUD over LAN WebSocket is deferred to the next iteration.
 - **Same-machine sync:** `BroadcastChannel` between the projector window and the HUD window/tab in under 5 ms, without a complex server (`R-UI-08`).
+- **State authority (`D-01`):** Lane A (HUD) owns the active visual state and emits `ACTIVE_STATE_SYNC` (monotonic `state_version`, active node/step, `PIN`, `UNDO`) to Lane B's router; stale or out-of-order sync versions are rejected.
 - **Graceful degradation:** manual HUD keys (`1..4`, `Q1..Q3`, `Z`/`Backspace`) stay active if network, ASR or router fails (`R-AU-07`, `R-UI-09`).
 
 ## Trace log and post-session reconstruction

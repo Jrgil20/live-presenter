@@ -27,6 +27,11 @@ venv/
 # Generated agent tooling
 .atl/
 .claude/settings.local.json
+.claude/skills/
+.claude/agents/
+.dev-ai-toolkit/
+.agents/skills/*
+!.agents/skills/live-presenter/
 
 # Editors and OS
 .DS_Store

@@ -14,6 +14,7 @@ Structured specifications derived from the original proposal (`00-proposal-origi
 | [`07-open-questions-and-risks.md`](./07-open-questions-and-risks.md) | Nine risks, technical gaps, contract inconsistencies, pending decisions | §5, §10, §11.3 |
 | [`08-glossary.md`](./08-glossary.md) | Bilingual term reference | — |
 | [`09-competitive-review.md`](./09-competitive-review.md) | Competitor evidence, spec review and interruption rehearsal | §5–§11, vendor documentation |
+| [`10-ai-usage.md`](./10-ai-usage.md) | AI governance, pre-code audit findings and joint human decision ledger | §9.2.5, §11.1 |
 | [`adr/`](./adr/README.md) | Architecture Decision Records (all currently Proposed) | — |
 
 Related directories: [`../rules/`](../rules/README.md) (normative invariants), [`../schemas/`](../schemas/README.md) (JSON Schemas), [`../examples/`](../examples/README.md) (reference payloads).

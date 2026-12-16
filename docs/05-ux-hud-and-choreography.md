@@ -7,9 +7,9 @@ Source: proposal §5.5, §7, §8.2, §10.2, §10.3, §11.1, §11.3. Rules: `R-UI
 | Surface | Audience | Requirements |
 | --- | --- | --- |
 | **Public screen** (audience / projector) | Audience | Minimalist, elegant 2.5D canvas; progressive live-build assembly; fluid camera transitions; instant Q&A backup cards; **no teleprompter traces or technical controls**; serene during `ANTICIPATING` (`R-UI-01`) |
-| **Speaker HUD** (laptop / phone) | Speaker | Interactive node map; bilingual streaming transcript with active phrases highlighted; private `ANTICIPATING` candidate preview; pending `steps[]` indicator; prominent `UNDO` button; `PIN` and force controls; responsive web version over LAN WebSocket for smartphone use when the main laptop mirrors to the projector |
+| **Speaker HUD** (laptop / phone) | Speaker | Interactive node map; bilingual streaming transcript with active phrases highlighted; private `ANTICIPATING` candidate preview; pending `steps[]` indicator; prominent `UNDO` button; `PIN` and force controls |
 
-Same-machine windows sync via `BroadcastChannel` in under 5 ms (`R-UI-08`). The phone HUD uses a LAN WebSocket when the main machine is occupied presenting.
+Same-machine windows sync via `BroadcastChannel` in under 5 ms (`R-UI-08`): MVP runs two same-origin windows, `/hud` and `/stage`, on one machine with extended displays. A phone HUD over LAN is deferred to the next iteration.
 
 ## Operation modes
 
@@ -47,9 +47,9 @@ Design target: end-to-end `VAD → ASR → router` in 500–700 ms, perceived la
 | HUD `PIN_NODE` | Pin the active node; ignore automatic transitions | `R-UI-09` |
 | HUD `FORCE_GOTO` | Force a jump to a whitelisted node | `R-UI-09` |
 | HUD `DISMISS_QA` | Hide the active Q&A card | `R-UI-09` |
-| Voice `"veamos los números"` | Jump to `node_metrics` | §11.3 |
-| Voice `"siguiente punto"` | Reveal next step in active node | §11.3 |
-| Voice `"volver atrás"` | Undo last transition | §11.3 |
+| Voice `"veamos los números"` | Preload `node_metrics` candidate; confirm to jump (`R-RT-09`) | §11.3, `D-03` |
+| Voice `"siguiente punto"` | Preload next step in active node; confirm to reveal (`R-RT-09`) | §11.3, `D-03` |
+| Voice `"volver atrás"` | Undo last transition immediately | §11.3, `D-03` |
 | Manual HUD Q&A trigger | Q&A without `mic_qa` | `R-AU-03` |
 
 Keyboard and HUD controls stay active when network, ASR or router fails (`R-AU-07`).

@@ -1,0 +1,268 @@
+import type { ListeningEvent } from "../contracts/events.js";
+import {
+  PCM_CHANNEL_COUNT,
+  PCM_SAMPLE_RATE_HZ,
+  PcmFrameAssembler,
+  computeRmsLevel,
+  samplesForDurationMs
+} from "./pcm.js";
+import type { AudioRole } from "./streams.js";
+
+export const DEFAULT_VAD_FRAME_MS = 20;
+export const DEFAULT_VAD_WINDOW_MS = 320;
+export const DEFAULT_VAD_OVERLAP_MS = 160;
+export const DEFAULT_VAD_SILENCE_TIMEOUT_MS = 240;
+export const DEFAULT_VAD_MAX_SEGMENT_MS = 4_000;
+export const DEFAULT_VAD_RMS_THRESHOLD = 0.02;
+
+const REJECTED_CHUNK_MS = 20_000;
+const REJECTED_SILENCE_TIMEOUT_MS = 800;
+
+export interface VadSegmenterOptions {
+  readonly frameMs?: number;
+  readonly windowMs?: number;
+  readonly overlapMs?: number;
+  readonly silenceTimeoutMs?: number;
+  readonly maxSegmentMs?: number;
+  readonly rmsThreshold?: number;
+  readonly role?: AudioRole;
+}
+
+export interface SpeechWindow {
+  readonly samples: Int16Array;
+  /** Offsets relative to the start of the segment's speech samples. */
+  readonly startSample: number;
+  readonly endSample: number;
+  readonly sampleRate: typeof PCM_SAMPLE_RATE_HZ;
+  readonly channels: typeof PCM_CHANNEL_COUNT;
+  readonly role?: AudioRole;
+}
+
+export interface VoiceSegment {
+  readonly samples: Int16Array;
+  readonly windows: readonly SpeechWindow[];
+  readonly role?: AudioRole;
+}
+
+export interface VadOutput {
+  readonly listeningEvents: ListeningEvent[];
+  readonly windows: SpeechWindow[];
+  readonly segments: VoiceSegment[];
+}
+
+function createEmptyOutput(): VadOutput {
+  return {
+    listeningEvents: [],
+    windows: [],
+    segments: []
+  };
+}
+
+function assertPositiveFinite(value: number, name: string): void {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new RangeError(`${name} must be a positive finite number`);
+  }
+}
+
+/**
+ * Pure TypeScript local VAD and segmenter (R-AU-06, D-06).
+ *
+ * It consumes arbitrary PCM16 mono 16 kHz chunks, emits `LISTENING` with
+ * normalized `rms_level` while voice is detected, and produces short
+ * overlapping windows ready to be pushed into an `AsrProvider`.
+ * Defaults deliberately avoid the old 0.8 s silence timeout and 20 s chunks.
+ */
+export class VadSegmenter {
+  readonly frameMs: number;
+  readonly windowMs: number;
+  readonly overlapMs: number;
+  readonly silenceTimeoutMs: number;
+  readonly maxSegmentMs: number;
+  readonly rmsThreshold: number;
+
+  private readonly role: AudioRole | undefined;
+  private readonly assembler: PcmFrameAssembler;
+  private readonly windowSamples: number;
+  private readonly hopSamples: number;
+  private readonly silenceTimeoutSamples: number;
+  private readonly maxSegmentSamples: number;
+  private readonly segmentBuffer: Int16Array;
+
+  private inSpeech = false;
+  private segmentSamples = 0;
+  private silenceSamples = 0;
+  private windowStartOffset = 0;
+  private lastWindowStart = -1;
+  private lastWindowEnd = -1;
+  private currentWindows: SpeechWindow[] = [];
+
+  constructor(options: VadSegmenterOptions = {}) {
+    this.frameMs = options.frameMs ?? DEFAULT_VAD_FRAME_MS;
+    this.windowMs = options.windowMs ?? DEFAULT_VAD_WINDOW_MS;
+    this.overlapMs = options.overlapMs ?? DEFAULT_VAD_OVERLAP_MS;
+    this.silenceTimeoutMs = options.silenceTimeoutMs ?? DEFAULT_VAD_SILENCE_TIMEOUT_MS;
+    this.maxSegmentMs = options.maxSegmentMs ?? DEFAULT_VAD_MAX_SEGMENT_MS;
+    this.rmsThreshold = options.rmsThreshold ?? DEFAULT_VAD_RMS_THRESHOLD;
+    this.role = options.role;
+
+    assertPositiveFinite(this.frameMs, "frameMs");
+    assertPositiveFinite(this.windowMs, "windowMs");
+    assertPositiveFinite(this.maxSegmentMs, "maxSegmentMs");
+    assertPositiveFinite(this.silenceTimeoutMs, "silenceTimeoutMs");
+    if (this.overlapMs < 0 || this.overlapMs >= this.windowMs) {
+      throw new RangeError("overlapMs must be >= 0 and smaller than windowMs");
+    }
+    if (this.maxSegmentMs < this.frameMs) {
+      throw new RangeError("maxSegmentMs must be >= frameMs");
+    }
+    if (this.maxSegmentMs >= REJECTED_CHUNK_MS) {
+      throw new RangeError("maxSegmentMs must stay below 20000 ms (D-06 rejects 20 s chunks)");
+    }
+    if (this.silenceTimeoutMs >= REJECTED_SILENCE_TIMEOUT_MS) {
+      throw new RangeError("silenceTimeoutMs must stay below 800 ms (D-06 rejects the 0.8 s timeout)");
+    }
+    if (!Number.isFinite(this.rmsThreshold) || this.rmsThreshold < 0 || this.rmsThreshold > 1) {
+      throw new RangeError("rmsThreshold must be within [0, 1]");
+    }
+
+    const frameSamples = samplesForDurationMs(this.frameMs);
+    this.windowSamples = samplesForDurationMs(this.windowMs);
+    const overlapSamples = this.overlapMs === 0 ? 0 : samplesForDurationMs(this.overlapMs);
+    this.hopSamples = this.windowSamples - overlapSamples;
+    if (this.hopSamples <= 0) {
+      throw new RangeError("overlapMs must resolve to fewer samples than windowMs");
+    }
+    this.silenceTimeoutSamples = samplesForDurationMs(this.silenceTimeoutMs);
+    this.maxSegmentSamples = samplesForDurationMs(this.maxSegmentMs);
+    if (this.maxSegmentSamples < frameSamples) {
+      throw new RangeError("maxSegmentMs must resolve to at least one frame");
+    }
+    this.assembler = new PcmFrameAssembler(frameSamples);
+    this.segmentBuffer = new Int16Array(this.maxSegmentSamples);
+  }
+
+  pushSamples(chunk: Int16Array): VadOutput {
+    const output = createEmptyOutput();
+    if (chunk.length === 0) {
+      return output;
+    }
+    const frames = this.assembler.push(chunk);
+    for (const frame of frames) {
+      this.processFrame(frame, output);
+    }
+    return output;
+  }
+
+  flush(): VadOutput {
+    const output = createEmptyOutput();
+    const remainder = this.assembler.flush();
+    if (remainder !== undefined) {
+      this.processFrame(remainder, output);
+    }
+    this.finalizeSegment(output);
+    return output;
+  }
+
+  reset(): void {
+    this.assembler.reset();
+    this.inSpeech = false;
+    this.segmentSamples = 0;
+    this.silenceSamples = 0;
+    this.windowStartOffset = 0;
+    this.lastWindowStart = -1;
+    this.lastWindowEnd = -1;
+    this.currentWindows = [];
+  }
+
+  private processFrame(frame: Int16Array, output: VadOutput): void {
+    const rms = computeRmsLevel(frame);
+    const voiced = rms > 0 && rms >= this.rmsThreshold;
+    if (voiced) {
+      output.listeningEvents.push({ type: "LISTENING", rms_level: rms });
+      this.silenceSamples = 0;
+      this.appendVoicedFrame(frame, output);
+      return;
+    }
+    if (!this.inSpeech) {
+      return;
+    }
+    this.silenceSamples += frame.length;
+    if (this.silenceSamples >= this.silenceTimeoutSamples) {
+      this.finalizeSegment(output);
+    }
+  }
+
+  private appendVoicedFrame(frame: Int16Array, output: VadOutput): void {
+    if (!this.inSpeech) {
+      this.beginSegment();
+    }
+    if (this.segmentSamples + frame.length > this.maxSegmentSamples) {
+      this.finalizeSegment(output);
+      this.beginSegment();
+    }
+    this.segmentBuffer.set(frame, this.segmentSamples);
+    this.segmentSamples += frame.length;
+    this.emitReadyWindows(output);
+  }
+
+  private beginSegment(): void {
+    this.inSpeech = true;
+    this.segmentSamples = 0;
+    this.silenceSamples = 0;
+    this.windowStartOffset = 0;
+    this.lastWindowStart = -1;
+    this.lastWindowEnd = -1;
+    this.currentWindows = [];
+  }
+
+  private emitReadyWindows(output: VadOutput): void {
+    while (this.segmentSamples >= this.windowStartOffset + this.windowSamples) {
+      const start = this.windowStartOffset;
+      const end = start + this.windowSamples;
+      this.emitWindow(start, end, output);
+      this.windowStartOffset += this.hopSamples;
+    }
+  }
+
+  private emitWindow(start: number, end: number, output: VadOutput): void {
+    const window: SpeechWindow = {
+      samples: this.segmentBuffer.slice(start, end),
+      startSample: start,
+      endSample: end,
+      sampleRate: PCM_SAMPLE_RATE_HZ,
+      channels: PCM_CHANNEL_COUNT,
+      ...(this.role === undefined ? {} : { role: this.role })
+    };
+    this.currentWindows.push(window);
+    output.windows.push(window);
+    this.lastWindowStart = start;
+    this.lastWindowEnd = end;
+  }
+
+  private finalizeSegment(output: VadOutput): void {
+    if (!this.inSpeech) {
+      return;
+    }
+    if (this.segmentSamples > 0) {
+      const tailStart =
+        this.segmentSamples <= this.windowSamples ? 0 : this.segmentSamples - this.windowSamples;
+      const tailEnd = this.segmentSamples;
+      if (tailStart !== this.lastWindowStart || tailEnd !== this.lastWindowEnd) {
+        this.emitWindow(tailStart, tailEnd, output);
+      }
+      const segment: VoiceSegment = {
+        samples: this.segmentBuffer.slice(0, this.segmentSamples),
+        windows: [...this.currentWindows],
+        ...(this.role === undefined ? {} : { role: this.role })
+      };
+      output.segments.push(segment);
+    }
+    this.inSpeech = false;
+    this.segmentSamples = 0;
+    this.silenceSamples = 0;
+    this.windowStartOffset = 0;
+    this.lastWindowStart = -1;
+    this.lastWindowEnd = -1;
+    this.currentWindows = [];
+  }
+}

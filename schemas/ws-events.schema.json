@@ -2,31 +2,67 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Jrgil20/live-presenter/schemas/ws-events.schema.json",
   "title": "Live Presenter WebSocket Event",
-  "description": "Single JSON message on the backend <-> visual client state bus. Working contract version 0.1.0 (2026-12-16). Derived from proposal section 8.2. Every message is discriminated by 'type'.",
+  "description": "Single JSON message on the backend <-> visual client state bus. Working contract version 0.2.0 (2026-12-16). Derived from proposal section 8.2. Every message is discriminated by 'type'.",
   "oneOf": [
-    { "$ref": "#/$defs/audio_vad_state" },
-    { "$ref": "#/$defs/intent_candidate" },
-    { "$ref": "#/$defs/state_transition" },
-    { "$ref": "#/$defs/manual_override" }
+    {
+      "$ref": "#/$defs/audio_vad_state"
+    },
+    {
+      "$ref": "#/$defs/transcript_update"
+    },
+    {
+      "$ref": "#/$defs/intent_candidate"
+    },
+    {
+      "$ref": "#/$defs/state_transition"
+    },
+    {
+      "$ref": "#/$defs/manual_override"
+    },
+    {
+      "$ref": "#/$defs/active_state_sync"
+    }
   ],
   "$defs": {
     "audio_vad_state": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "rms_level"],
+      "required": [
+        "type",
+        "rms_level"
+      ],
       "properties": {
-        "type": { "const": "LISTENING" },
-        "rms_level": { "type": "number", "minimum": 0, "maximum": 1 }
+        "type": {
+          "const": "LISTENING"
+        },
+        "rms_level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
       }
     },
     "intent_candidate": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "candidate_node_id", "confidence"],
+      "required": [
+        "type",
+        "candidate_node_id",
+        "confidence"
+      ],
       "properties": {
-        "type": { "const": "ANTICIPATING" },
-        "candidate_node_id": { "type": "string", "minLength": 1 },
-        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        "type": {
+          "const": "ANTICIPATING"
+        },
+        "candidate_node_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
       }
     },
     "state_transition": {
@@ -34,32 +70,72 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "target_id", "transition_ms"],
+          "required": [
+            "type",
+            "target_id",
+            "transition_ms"
+          ],
           "properties": {
-            "type": { "const": "GOTO_NODE" },
-            "target_id": { "type": "string", "minLength": 1 },
-            "transition_ms": { "type": "number", "minimum": 0 }
+            "type": {
+              "const": "GOTO_NODE"
+            },
+            "target_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "transition_ms": {
+              "type": "number",
+              "minimum": 0
+            }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "target_id", "step_index", "transition_ms"],
+          "required": [
+            "type",
+            "target_id",
+            "step_index",
+            "transition_ms"
+          ],
           "properties": {
-            "type": { "const": "REVEAL_STEP" },
-            "target_id": { "type": "string", "minLength": 1 },
-            "step_index": { "type": "integer", "minimum": 0 },
-            "transition_ms": { "type": "number", "minimum": 0 }
+            "type": {
+              "const": "REVEAL_STEP"
+            },
+            "target_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "step_index": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "transition_ms": {
+              "type": "number",
+              "minimum": 0
+            }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "target_id", "transition_ms"],
+          "required": [
+            "type",
+            "target_id",
+            "transition_ms"
+          ],
           "properties": {
-            "type": { "const": "SHOW_QA_CARD" },
-            "target_id": { "type": "string", "minLength": 1 },
-            "transition_ms": { "type": "number", "minimum": 0 }
+            "type": {
+              "const": "SHOW_QA_CARD"
+            },
+            "target_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "transition_ms": {
+              "type": "number",
+              "minimum": 0
+            }
           }
         }
       ]
@@ -69,40 +145,153 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "target_id"],
+          "required": [
+            "type",
+            "target_id"
+          ],
           "properties": {
-            "type": { "const": "PIN_NODE" },
-            "target_id": { "type": "string", "minLength": 1 }
+            "type": {
+              "const": "PIN_NODE"
+            },
+            "target_id": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "target_id"],
+          "required": [
+            "type",
+            "target_id"
+          ],
           "properties": {
-            "type": { "const": "FORCE_GOTO" },
-            "target_id": { "type": "string", "minLength": 1 }
+            "type": {
+              "const": "FORCE_GOTO"
+            },
+            "target_id": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "properties": {
-            "type": { "const": "DISMISS_QA" },
-            "target_id": { "type": "string", "minLength": 1 }
+            "type": {
+              "const": "DISMISS_QA"
+            },
+            "target_id": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "properties": {
-            "type": { "const": "UNDO_LAST_TRANSITION" },
-            "target_id": { "type": "string", "minLength": 1 }
+            "type": {
+              "const": "UNDO_LAST_TRANSITION"
+            },
+            "target_id": {
+              "type": "string",
+              "minLength": 1
+            }
           }
         }
       ]
+    },
+    "transcript_update": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "segment_id",
+        "text",
+        "is_final",
+        "language"
+      ],
+      "properties": {
+        "type": {
+          "const": "TRANSCRIPT_UPDATE"
+        },
+        "segment_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable id for one transcript segment; partial and final frames share it so the HUD reconciles them."
+        },
+        "text": {
+          "type": "string",
+          "description": "Current transcript text for this segment (partial or final)."
+        },
+        "is_final": {
+          "type": "boolean",
+          "description": "True once ASR finalizes this segment; later partials for the same segment_id are ignored."
+        },
+        "language": {
+          "type": "string",
+          "minLength": 2,
+          "description": "BCP-47 language tag or code-switch label for the segment, e.g. 'es', 'en'."
+        },
+        "active_phrases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Matched trigger phrases to highlight in the HUD (R-UI-07)."
+        }
+      }
+    },
+    "active_state_sync": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "state_version",
+        "active_node_id",
+        "active_step_index",
+        "pinned"
+      ],
+      "properties": {
+        "type": {
+          "const": "ACTIVE_STATE_SYNC"
+        },
+        "state_version": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Monotonically increasing integer incremented by Lane A on every visual state change; Lane B rejects stale versions."
+        },
+        "active_node_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "active_step_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active_qa_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "undo_node_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Node reverted by the latest UNDO_LAST_TRANSITION while its 8–10 s blacklist applies."
+        }
+      }
     }
   }
 }

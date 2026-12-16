@@ -20,6 +20,8 @@ Specification and rules scaffold only (2026-12-16). No application code yet. The
 | `docs/05-ux-hud-and-choreography.md` | Public screen vs HUD, operation modes, controls |
 | `docs/06-mvp-roadmap.md` | Phases, one-afternoon MVP plan, lane split |
 | `docs/07-open-questions-and-risks.md` | Risks, mitigations and contract inconsistencies to resolve |
+| `docs/09-competitive-review.md` | Competitor comparison, pre-freeze findings and interruption rehearsal |
+| `docs/10-ai-usage.md` | AI governance, audit findings and joint human decision ledger |
 | `docs/adr/` | Architecture Decision Records (currently Proposed) |
 | `rules/` | Hard invariants; IDs (`R-*`) are referenced by docs and tests |
 | `schemas/` | Normative JSON Schemas for the shared contract |
@@ -58,6 +60,7 @@ Detailed in `rules/`; when in conflict, the rule file wins.
 - Never claim unmeasured latency, FPS or accuracy numbers as results; quote only measured runs with their evidence path. Numbers in the proposal are design targets, not benchmarks.
 - Do not edit `docs/00-proposal-original.md`; it is the verbatim source document. Record decisions and deviations in `docs/` and `docs/adr/`.
 - Mark assumptions explicitly (`Assumption:`) when turning proposal material into specs.
+- Optional AI skills pack: [Jrgil20/dev-ai-toolkit](https://github.com/Jrgil20/dev-ai-toolkit) is recommended for generic engineering skills (fitness functions, PBT, reviews, commits) but is **never required**. All Live Presenter invariants remain self-contained in this repo; local toolkit symlinks stay git-ignored.
 
 ## Verification before finishing
 
