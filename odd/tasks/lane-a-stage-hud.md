@@ -51,6 +51,7 @@ Lane B / simulator -> inbound -> Proposal -> accept -+-> applyIntent -> Confirme
 - Card: overlays the node and leaves node and step untouched. Dismiss restores them.
 - Pin: toggles on the active node. While pinned, proposals for other nodes are dropped. Manual jumps still work.
 - Undo: returns to the exact previous node, step and card, skipping history entries identical to the current view. If the node changed, the node left behind is blocked for proposals for 9 s and reported as `undoNodeId` until the next change. Undo clears the pin. It adds no trace entry.
+- `ACTIVE_STATE_SYNC` sends the number of revealed steps, `stepIndex + 1`.
 - Cooldown: proposals are ignored until 1,200 ms after a transition ends, counting 450 ms for the transition. Manual intents ignore cooldown and blacklist.
 - Trace: executed `GOTO_NODE`, `REVEAL_STEP` and `SHOW_QA_CARD` events, in order (R-SC-06).
 
@@ -109,13 +110,15 @@ Each behaviour starts with a failing test. Handoff includes the failing and pass
 
 ## Open with Jesús
 
-1. `active_step_index`: the example moves from 0 to 1 after revealing step 0, which reads as a count. Lane B validates it as a position, so a count would be rejected on the last step. Lane A sends a position. The example needs a correction.
+1. `active_step_index` counts revealed steps, so it is also the index of the next one. Lane B's router and the example agree on this, but the contract docs do not say it. Lane A keeps a position internally and converts it when sending. Add the definition to `docs/03-data-contracts.md`.
 2. Moving the shared types to `packages/contracts`. Until then Lane A re-exports them from Lane B in one file.
 3. Remote step and card proposals need an additive contract extension. Until then "siguiente punto" by voice cannot reach the HUD as a proposal.
 
 ## Acceptance
 
-- [ ] Typecheck, tests and build pass in `apps/lane-a`; Lane B tests and the contract check still pass.
-- [ ] Browser: `node_arch` at `step_arch_code`, show `qa_latency`, dismiss, same step visible.
-- [ ] Browser: reloading the stage with a card open recovers it. A pending proposal changes nothing on stage.
-- [ ] Browser: reduced motion has no camera flight.
+- [x] Typecheck, tests and build pass in `apps/lane-a`; Lane B tests and the contract check still pass.
+- [x] Browser: `node_arch` at `step_arch_code`, show `qa_latency`, dismiss, same step visible.
+- [x] Browser: reloading the stage with a card open recovers it. A pending proposal changes nothing on stage.
+- [x] Browser: reduced motion has no camera flight.
+
+Checked on 2026-12-16 in Chrome on one laptop, with both windows on the same page. Still to check: two physical displays, the target projector, a screen reader, and a real Lane B connection.
