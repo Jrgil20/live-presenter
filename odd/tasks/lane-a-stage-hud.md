@@ -1,0 +1,121 @@
+# Lane A: stage and HUD
+
+Owner: Jean. Covers S2 and A1 to A5 of the [roadmap](../../docs/06-mvp-roadmap.md). Integration with live audio (I1) is out of scope.
+
+## What exists today
+
+| Area | State |
+| --- | --- |
+| Contract 0.2.0 | Schemas, examples and `scripts/check_contracts.py` pass. Frozen except for additive changes (R-SC-03) |
+| `apps/lane-b` | Event and manifest types, `createWhitelist`, lexical matching, VAD, simulated ASR, `ActiveStateSyncTracker`. No WebSocket server yet |
+| `packages/contracts` | Agreed in `D-04`, not created. The types live in `apps/lane-b/src/contracts` |
+| `apps/lane-a` | Does not exist |
+| Demo manifest | 4 nodes, 10 steps, 3 Q&A cards. Its 4 referenced PNG files are missing |
+
+## Goal
+
+Jean can rehearse the whole demo with a keyboard and no microphone: two windows, approved content, confirmed navigation, exact return after a question. Simulated Lane B events exercise the private candidate flow.
+
+Non-goals: phone HUD, remote step or card proposals, WebGL, live generation, changes to Lane B or to the wire contract.
+
+## Approaches considered
+
+| Approach | Trade-off |
+| --- | --- |
+| **Pure state functions in the HUD, stage as a passive renderer (chosen)** | One authority, matches `D-01`, testable without a browser |
+| Shared state in both windows | Either window could change the talk, and reconciling them adds failure modes |
+| State in Lane B | Contradicts `D-01` and breaks the offline keyboard fallback (R-AU-07) |
+
+## Architecture
+
+```text
+keyboard, buttons ----------------------> Intent ----+
+Lane B / simulator -> inbound -> Proposal -> accept -+-> applyIntent -> ConfirmedView
+                      (private, HUD only)                                   |
+                                             +------------------------------+
+                                             v                              v
+                                   BroadcastChannel -> stage      ACTIVE_STATE_SYNC -> Lane B
+```
+
+`StageMessage` has no candidate or transcript field, so private data cannot reach the projector by type (R-UI-01).
+
+## Behaviour
+
+### Confirmed state
+
+- `stepIndex` is the position of the last revealed step. Steps `0..stepIndex` are visible. Arriving at a node by jump shows step 0.
+- Every accepted change increases `stateVersion` by exactly 1. The first version is the start time in ms, so a HUD restart never sends Lane B an older version.
+- Every target is checked against the manifest. A rejected intent returns the same session object (R-CI-03).
+- Jump: clears the card and the pin. Jumping to the active node with no card open is `no_change`.
+- Reveal: names its node and must match the active one. It may skip ahead within bounds. An index at or below the current one is `no_change`. With a card open it is rejected as `qa_open`.
+- Card: overlays the node and leaves node and step untouched. Dismiss restores them.
+- Pin: toggles on the active node. While pinned, proposals for other nodes are dropped. Manual jumps still work.
+- Undo: returns to the exact previous node, step and card, skipping history entries identical to the current view. If the node changed, the node left behind is blocked for proposals for 9 s and reported as `undoNodeId` until the next change. Undo clears the pin. It adds no trace entry.
+- Cooldown: proposals are ignored until 1,200 ms after a transition ends, counting 450 ms for the transition. Manual intents ignore cooldown and blacklist.
+- Trace: executed `GOTO_NODE`, `REVEAL_STEP` and `SHOW_QA_CARD` events, in order (R-SC-06).
+
+### Proposals
+
+- A proposal binds id, intent, confidence and the `stateVersion` it was made for. Accepting needs the matching id and version, and works once.
+- The same target again keeps the id and refreshes confidence. A different target replaces it.
+- There is no time-based expiry (D6).
+- `ANTICIPATING` becomes a jump proposal. A node-only preview of the active node is dropped: the step is never guessed (D3).
+- `UNDO_LAST_TRANSITION` from Lane B runs at once. `GOTO_NODE`, `REVEAL_STEP`, `SHOW_QA_CARD`, `PIN_NODE`, `FORCE_GOTO`, `DISMISS_QA` and `ACTIVE_STATE_SYNC` from Lane B never change the view. They are reported as ignored.
+- Guided mode: only a step proposal for the next step of the active node gets a 400 ms countdown, visible and cancelable. Jumps and cards always wait for confirmation.
+
+### Controls
+
+| Key | Action |
+| --- | --- |
+| `1` to `4` | Jump to that node |
+| `Q` then `1` to `3` within 1.5 s | Show that card |
+| `Z`, `Backspace` | Undo |
+| `Enter`, `PageDown` | Accept the proposal |
+| `ArrowRight` | Reveal the next step, or dismiss an open card |
+| `Escape` | Cancel the proposal, otherwise dismiss the card |
+| `P` | Pin or unpin |
+
+Keys are ignored while typing in a field, with Ctrl, Cmd or Alt held, and on auto-repeat. `Enter` on a focused button keeps its native behaviour.
+
+### Motion
+
+- Camera: one interruptible spring, stiffness 120, damping 20. Content fades take 150 to 250 ms with a 75 ms stagger.
+- All nodes stay mounted. Distant ones are hidden from assistive technology.
+- Reduced motion: no camera flight, no stagger, no pulse. A 150 ms fade replaces them.
+- Only `transform` and `opacity` animate.
+
+### Look
+
+Assumption, pending Jean's review: light, quiet stage for legibility on a projector in a lit room, with one accent colour; dark HUD for a dim lectern. All values live in `src/tokens.css`.
+
+### Approval
+
+Before going live the HUD lists every node, step and card with its image and source. Approving stores name, time and a SHA-256 of the canonical manifest plus the bytes of every referenced asset. A missing asset blocks approval. Any later change requires a new approval (D4).
+
+## Work split
+
+Each module owns its folder under `apps/lane-a/src` and edits nothing else. Signatures in `types.ts` and in the stubs are fixed.
+
+| # | Module | Folder | Delivers |
+| --- | --- | --- | --- |
+| 1 | Core | `core/` | `applyIntent`, sync mapping, window channel, saved view, key mapping |
+| 2 | Live link | `live/` | Inbound validation, proposals, transcript, WebSocket client, simulator |
+| 3 | Stage | `stage/` | Camera, nodes, edges, card overlay, pulse |
+| 4 | Inventory | `inventory/`, `public/assets/` | Step and card content, 4 images, fingerprint, approval screen |
+| 5 | HUD | `hud/` | Map, proposal panel, transcript, steps, controls |
+| - | Integration | `app/`, entry pages | Store, wiring, audit, browser check |
+
+Each behaviour starts with a failing test. Handoff includes the failing and passing output.
+
+## Open with Jesús
+
+1. `active_step_index`: the example moves from 0 to 1 after revealing step 0, which reads as a count. Lane B validates it as a position, so a count would be rejected on the last step. Lane A sends a position. The example needs a correction.
+2. Moving the shared types to `packages/contracts`. Until then Lane A re-exports them from Lane B in one file.
+3. Remote step and card proposals need an additive contract extension. Until then "siguiente punto" by voice cannot reach the HUD as a proposal.
+
+## Acceptance
+
+- [ ] Typecheck, tests and build pass in `apps/lane-a`; Lane B tests and the contract check still pass.
+- [ ] Browser: `node_arch` at `step_arch_code`, show `qa_latency`, dismiss, same step visible.
+- [ ] Browser: reloading the stage with a card open recovers it. A pending proposal changes nothing on stage.
+- [ ] Browser: reduced motion has no camera flight.
