@@ -65,7 +65,7 @@ live-presenter/
 ├── STATUS.md              # Current project status and next step
 ├── docs/                  # Structured specifications derived from the proposal
 │   ├── 00-proposal-original.md
-│   ├── 01-vision-and-scope.md ... 08-glossary.md
+│   ├── 01-vision-and-scope.md ... 10-ai-usage.md
 │   └── adr/               # Architecture Decision Records (Proposed)
 ├── rules/                 # Hard invariants with stable R-* rule IDs
 ├── schemas/               # Normative JSON Schemas: manifest + WebSocket events
@@ -97,9 +97,13 @@ Lane split: **Lane A** frontend/HUD (Jesús) and **Lane B** audio/router/whiteli
 | [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) | MVP phases, one-afternoon plan, lane division, definition of done |
 | [`docs/07-open-questions-and-risks.md`](./docs/07-open-questions-and-risks.md) | Nine risks with mitigations, technical gaps, contract inconsistencies |
 | [`docs/08-glossary.md`](./docs/08-glossary.md) | Bilingual project glossary |
+| [`docs/09-competitive-review.md`](./docs/09-competitive-review.md) | Competitor evidence, spec review and interruption rehearsal |
+| [`docs/10-ai-usage.md`](./docs/10-ai-usage.md) | AI governance, audit findings and live Jesús + Jean decision ledger |
 | [`rules/`](./rules/README.md) | Normative rules (`R-CI`, `R-AU`, `R-RT`, `R-UI`, `R-SC`) |
 | [`docs/adr/`](./docs/adr/README.md) | Decision records, currently Proposed |
 
 ## Contributing
 
 Read [`AGENTS.md`](./AGENTS.md) and the rules under [`rules/`](./rules/README.md) before changing anything. Artifacts are written in English; verbatim Spanish trigger phrases stay in Spanish. Commits use Conventional Commits. Never commit secrets, API keys or personal paths.
+
+Contributors using AI coding agents may optionally install companion skills from [Jrgil20/dev-ai-toolkit](https://github.com/Jrgil20/dev-ai-toolkit) (not required to clone, validate or contribute; see [`docs/10-ai-usage.md`](./docs/10-ai-usage.md)).
