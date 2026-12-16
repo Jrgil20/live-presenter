@@ -40,6 +40,101 @@ export function float32ToPcm16(input: Float32Array): Int16Array {
   return output;
 }
 
+/** Downmixes one or more Float32 channels into a single mono Float32Array. */
+export function downmixToMono(channels: readonly Float32Array[]): Float32Array {
+  if (channels.length === 0) {
+    return new Float32Array(0);
+  }
+  const first = channels[0];
+  if (first === undefined) {
+    return new Float32Array(0);
+  }
+  if (channels.length === 1) {
+    return first;
+  }
+  const length = first.length;
+  const mono = new Float32Array(length);
+  const channelCount = channels.length;
+  for (let index = 0; index < length; index += 1) {
+    let sum = 0;
+    for (let ch = 0; ch < channelCount; ch += 1) {
+      sum += channels[ch]?.[index] ?? 0;
+    }
+    mono[index] = sum / channelCount;
+  }
+  return mono;
+}
+
+/**
+ * Streaming linear resampler that converts arbitrary browser sample rates
+ * (e.g. 48 kHz or 44.1 kHz) to 16 kHz mono without chunk-boundary drift.
+ */
+export class StatefulLinearResampler {
+  private totalInputSamples = 0;
+  private totalOutputSamples = 0;
+  private lastSample = 0;
+  private hasLastSample = false;
+
+  constructor(
+    readonly inputSampleRateHz: number,
+    readonly outputSampleRateHz: number = PCM_SAMPLE_RATE_HZ
+  ) {
+    if (!Number.isFinite(inputSampleRateHz) || inputSampleRateHz <= 0) {
+      throw new RangeError("inputSampleRateHz must be a positive finite number");
+    }
+    if (!Number.isFinite(outputSampleRateHz) || outputSampleRateHz <= 0) {
+      throw new RangeError("outputSampleRateHz must be a positive finite number");
+    }
+  }
+
+  process(input: Float32Array): Float32Array {
+    if (input.length === 0) {
+      return new Float32Array(0);
+    }
+    if (this.inputSampleRateHz === this.outputSampleRateHz) {
+      this.totalInputSamples += input.length;
+      this.totalOutputSamples += input.length;
+      return input;
+    }
+
+    const out: number[] = [];
+    while (true) {
+      const sourcePos =
+        (this.totalOutputSamples * this.inputSampleRateHz) / this.outputSampleRateHz -
+        this.totalInputSamples;
+      if (sourcePos >= input.length) {
+        break;
+      }
+      const idx = Math.floor(sourcePos);
+      const frac = sourcePos - idx;
+      let sample: number;
+      if (idx < 0) {
+        const s0 = this.hasLastSample ? this.lastSample : (input[0] ?? 0);
+        const s1 = input[0] ?? s0;
+        sample = s0 + (s1 - s0) * (1 + frac);
+      } else {
+        const s0 = input[idx] ?? 0;
+        const s1 = idx + 1 < input.length ? (input[idx + 1] ?? s0) : s0;
+        sample = s0 + (s1 - s0) * frac;
+      }
+      out.push(sample);
+      this.totalOutputSamples += 1;
+    }
+
+    this.totalInputSamples += input.length;
+    this.lastSample = input[input.length - 1] ?? 0;
+    this.hasLastSample = true;
+    return Float32Array.from(out);
+  }
+
+  reset(): void {
+    this.totalInputSamples = 0;
+    this.totalOutputSamples = 0;
+    this.lastSample = 0;
+    this.hasLastSample = false;
+  }
+}
+
 /**
  * Reassembles arbitrary PCM chunks into fixed-size frames while preserving
  * sample order and leftover samples for the next push.

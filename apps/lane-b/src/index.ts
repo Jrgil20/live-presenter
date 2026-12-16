@@ -11,6 +11,7 @@ export * from "./audio/pcm.js";
 export * from "./audio/wav.js";
 export * from "./audio/drop-oldest-buffer.js";
 export * from "./audio/streams.js";
+export * from "./audio/web-audio-bridge.js";
 export * from "./audio/vad-segmenter.js";
 export * from "./audio/audio-pipeline.js";
 export * from "./asr/asr-provider.js";
