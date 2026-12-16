@@ -43,8 +43,8 @@ Detailed in `rules/`; when in conflict, the rule file wins.
 
 ## Lane ownership (working agreement)
 
-- **Lane A — Frontend 2.5D, choreography, HUD (Jesús / `Jrgil20`)**: graph canvas, camera transitions, private anticipation, live-build cascade, HUD controls (PIN, override, keyboard `1..4`, `Q1..Q3`, `Z`/`Backspace`).
-- **Lane B — Voice pipeline, semantic router, closed inventory (Jean / `jeanethS`)**: dual-stream capture, streaming ASR with domain bias, two-lane router via `RouterProvider`, whitelist validation.
+- **Lane A — Frontend 2.5D, choreography, HUD (Jean / `jeanethS`)**: graph canvas, camera transitions, private anticipation, live-build cascade, HUD controls (PIN, override, keyboard `1..4`, `Q1..Q3`, `Z`/`Backspace`).
+- **Lane B — Voice pipeline, semantic router, closed inventory (Jesús / `Jrgil20`)**: dual-stream capture, streaming ASR with domain bias, two-lane router via `RouterProvider`, whitelist validation.
 - Do not edit the other lane's surfaces without explicit agreement. Both lanes consume and emit exactly the shared events in `docs/03-data-contracts.md`.
 
 ## Conventions
