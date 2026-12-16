@@ -56,6 +56,7 @@ OFFLINE (compile time)                          LIVE (run time)
 - Capture requests `echoCancellation: true` and `noiseSuppression: true` (`R-AU-04`, §11.3).
 - **ASR bias:** incremental low-latency transcription with keyphrase prompting / vocabulary boosting injecting `meta.glossary_bias` and key entities. Supports Spanish/English code-switching natively (`R-AU-05`).
 - **VAD:** local voice-activity detection emits `AUDIO_VAD_STATE` (`type: "LISTENING"`, `rms_level`) during the 0–150 ms window (`R-AU-06`).
+- **Provider posture (`D-06`):** `AsrProvider` stays provider-agnostic and the MVP primary ASR is a streaming multilingual provider with domain bias (`domain_context`, `glossary_bias`) and partial/final frames sharing `segment_id` (`TRANSCRIPT_UPDATE`). The previous `faster-whisper small` batch PoC is not the live primary; a local `faster-whisper` adapter is optional only with short overlapping windows, domain prompt and measured latency. Capture uses near-field `mic_presenter` plus PTT `mic_qa` with mandatory echo/noise constraints; VAD/chunking uses fast local VAD, short overlapping windows and bounded drop-oldest buffers (no blocking back-pressure or 20 s chunks).
 
 ## Router architecture
 
