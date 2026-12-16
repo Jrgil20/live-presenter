@@ -1,0 +1,12 @@
+.approval { max-width: 70rem; margin: 0 auto; padding: 1.5rem; font-size: 1rem; line-height: 1.5; }
+.approval h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
+.approval h2 { font-size: 1.2rem; margin: 2rem 0 0.75rem; }
+.approval-preview { background: var(--stage-bg); color: var(--stage-ink); font-size: 0.875rem; padding: 1rem; border-radius: 0.25rem; margin: 0 0 1rem; }
+.approval-preview > * + * { margin-top: 0.75rem; }
+.approval-step-id { color: var(--hud-muted); font-size: 0.8rem; margin: 0 0 0.25rem; }
+.approval label { display: block; margin: 1.5rem 0 0.25rem; }
+.approval input { font: inherit; padding: 0.5rem; width: 20rem; max-width: 100%; background: var(--hud-surface); color: var(--hud-ink); border: 1px solid var(--hud-muted); border-radius: 0.25rem; }
+.approval button { font: inherit; padding: 0.5rem 1rem; margin: 1rem 0.5rem 0 0; background: var(--hud-accent); color: #111817; border: 0; border-radius: 0.25rem; cursor: pointer; }
+.approval :is(input, button):focus-visible { outline: 3px solid var(--hud-ink); outline-offset: 2px; }
+.approval-error { color: var(--hud-accent); margin: 0.75rem 0 0; }
+.approval-note { border-left: 4px solid var(--hud-accent); padding-left: 0.75rem; }
