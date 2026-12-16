@@ -6,7 +6,7 @@ Real-time AI presentation copilot: a pre-compiled scene graph plus a semantic ro
 
 ## Status
 
-Specification and rules scaffold only (2026-12-16). No application code yet. The original proposal is preserved verbatim in `docs/00-proposal-original.md`; structured specs live in `docs/` and normative agent rules in `rules/`.
+Contracts and initial Lane B audio/ASR/router implementation exist (2026-12-16); Lane A surfaces are not scaffolded yet. The original proposal is preserved verbatim in `docs/00-proposal-original.md`; structured specs live in `docs/` and normative agent rules in `rules/`.
 
 ## Start here
 
@@ -22,11 +22,13 @@ Specification and rules scaffold only (2026-12-16). No application code yet. The
 | `docs/07-open-questions-and-risks.md` | Risks, mitigations and contract inconsistencies to resolve |
 | `docs/09-competitive-review.md` | Competitor comparison, pre-freeze findings and interruption rehearsal |
 | `docs/10-ai-usage.md` | AI governance, audit findings and joint human decision ledger |
+| `docs/11-audio-provider-evaluation.md` | Audio/intelligence provider candidates, evaluation protocol and Lane B status |
 | `docs/adr/` | Architecture Decision Records (currently Proposed) |
 | `rules/` | Hard invariants; IDs (`R-*`) are referenced by docs and tests |
 | `schemas/` | Normative JSON Schemas for the shared contract |
 | `examples/manifest.example.json` | Valid reference manifest for the MVP (4 nodes + 3 QA cards) |
 | `.agents/skills/live-presenter/SKILL.md` | Project skill runbook for agents |
+| `apps/lane-b/` | Lane B TypeScript package: audio capture, VAD, ASR boundary, router stability, whitelist |
 | `odd/tasks/` | Feature specs and task logs once implementation starts |
 
 ## Hard rules (non-negotiable)
@@ -64,10 +66,12 @@ Detailed in `rules/`; when in conflict, the rule file wins.
 
 ## Verification before finishing
 
-This repo is documentation and contracts only at the moment. After any change:
+Lane B code lives in `apps/lane-b/` (Lane A is not scaffolded yet). After any change:
 
 ```bash
+pnpm --filter @live-presenter/lane-b typecheck
+pnpm --filter @live-presenter/lane-b test
 python3 scripts/check_contracts.py
 ```
 
-It must exit 0. Once code exists, add its focused test and suite commands here before claiming work is done.
+All three commands must exit 0.

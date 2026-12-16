@@ -27,10 +27,12 @@ Offline: compile a whitelisted scene manifest (`meta`, `nodes[]` with revealable
 ## Repo commands
 
 ```bash
-python3 scripts/check_contracts.py   # validate schemas, examples, links, symlinks
+pnpm --filter @live-presenter/lane-b typecheck   # Lane B TypeScript strict check
+pnpm --filter @live-presenter/lane-b test        # Lane B node:test suite
+python3 scripts/check_contracts.py               # validate schemas, examples, links, symlinks
 ```
 
-Once code exists, add its install/test commands here and to `AGENTS.md`.
+Lane B code lives in `apps/lane-b/`; Lane A is not scaffolded yet. Keep these commands and `AGENTS.md` in sync.
 
 ## Working agreements
 

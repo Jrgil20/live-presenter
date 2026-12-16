@@ -6,7 +6,7 @@ Real-time AI presentation copilot that turns a speaker's voice into a non-linear
 
 ## Status
 
-**Specification and rules scaffold only (2026-12-16).** No application code yet. The contract schemas are working version `0.2.0` and are frozen before implementation starts. See [`STATUS.md`](./STATUS.md) and [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md).
+**Contracts and initial Lane B implementation (2026-12-16).** The contract schemas are working version `0.2.0` and are frozen before implementation starts; Lane B has audio/ASR and router-stability slices in `apps/lane-b/`, while Lane A is not scaffolded yet. See [`STATUS.md`](./STATUS.md), [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) and [`docs/11-audio-provider-evaluation.md`](./docs/11-audio-provider-evaluation.md).
 
 ## Authors & collaborators
 
@@ -42,7 +42,7 @@ Two times: **compile time (offline)** turns the talk material into a whitelist `
 
 ## Setup
 
-Nothing to install or run yet. Validate the documentation contracts with Python 3 (stdlib only):
+Install workspace dependencies with `pnpm install`. Lane B code is currently the only implemented application package. Validate the documentation contracts with Python 3 (stdlib only):
 
 ```bash
 python3 scripts/check_contracts.py
@@ -54,6 +54,8 @@ It validates every JSON Schema, cross-checks `examples/manifest.example.json` (u
 
 | Command | What it does |
 | --- | --- |
+| `pnpm --filter @live-presenter/lane-b typecheck` | Typecheck Lane B TypeScript (`tsc --noEmit`) |
+| `pnpm --filter @live-presenter/lane-b test` | Run Lane B `node:test` suite |
 | `python3 scripts/check_contracts.py` | Validate schemas, examples, internal links and symlinks (exit 0 = OK) |
 
 ## Structure
@@ -65,12 +67,13 @@ live-presenter/
 ├── STATUS.md              # Current project status and next step
 ├── docs/                  # Structured specifications derived from the proposal
 │   ├── 00-proposal-original.md
-│   ├── 01-vision-and-scope.md ... 10-ai-usage.md
+│   ├── 01-vision-and-scope.md ... 11-audio-provider-evaluation.md
 │   └── adr/               # Architecture Decision Records (Proposed)
+├── apps/lane-b/           # Lane B TypeScript package (audio/ASR/router/whitelist)
 ├── rules/                 # Hard invariants with stable R-* rule IDs
 ├── schemas/               # Normative JSON Schemas: manifest + WebSocket events
 ├── examples/              # Reference manifest (4 nodes + 3 QA cards) and event sequence
-├── pnpm-workspace.yaml    # Planned workspace: packages/contracts, apps/lane-a, apps/lane-b
+├── pnpm-workspace.yaml    # Workspace: packages/contracts, apps/lane-a, apps/lane-b
 ├── scripts/               # Zero-dependency contract checks
 └── .agents/skills/        # Project skill runbook for agents
 ```
@@ -100,6 +103,7 @@ Lane split: **Lane A** frontend/HUD (Jean) and **Lane B** audio/router/whitelist
 | [`docs/08-glossary.md`](./docs/08-glossary.md) | Bilingual project glossary |
 | [`docs/09-competitive-review.md`](./docs/09-competitive-review.md) | Competitor evidence, spec review and interruption rehearsal |
 | [`docs/10-ai-usage.md`](./docs/10-ai-usage.md) | AI governance, audit findings and live Jesús + Jean decision ledger |
+| [`docs/11-audio-provider-evaluation.md`](./docs/11-audio-provider-evaluation.md) | Audio/intelligence provider candidates, evaluation protocol and Lane B status |
 | [`rules/`](./rules/README.md) | Normative rules (`R-CI`, `R-AU`, `R-RT`, `R-UI`, `R-SC`) |
 | [`docs/adr/`](./docs/adr/README.md) | Decision records, currently Proposed |
 
