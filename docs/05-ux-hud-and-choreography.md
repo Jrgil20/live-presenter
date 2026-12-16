@@ -7,9 +7,9 @@ Source: proposal §5.5, §7, §8.2, §10.2, §10.3, §11.1, §11.3. Rules: `R-UI
 | Surface | Audience | Requirements |
 | --- | --- | --- |
 | **Public screen** (audience / projector) | Audience | Minimalist, elegant 2.5D canvas; progressive live-build assembly; fluid camera transitions; instant Q&A backup cards; **no teleprompter traces or technical controls**; serene during `ANTICIPATING` (`R-UI-01`) |
-| **Speaker HUD** (laptop / phone) | Speaker | Interactive node map; bilingual streaming transcript with active phrases highlighted; private `ANTICIPATING` candidate preview; pending `steps[]` indicator; prominent `UNDO` button; `PIN` and force controls; responsive web version over LAN WebSocket for smartphone use when the main laptop mirrors to the projector |
+| **Speaker HUD** (laptop / phone) | Speaker | Interactive node map; bilingual streaming transcript with active phrases highlighted; private `ANTICIPATING` candidate preview; pending `steps[]` indicator; prominent `UNDO` button; `PIN` and force controls |
 
-Same-machine windows sync via `BroadcastChannel` in under 5 ms (`R-UI-08`). The phone HUD uses a LAN WebSocket when the main machine is occupied presenting.
+Same-machine windows sync via `BroadcastChannel` in under 5 ms (`R-UI-08`): MVP runs two same-origin windows, `/hud` and `/stage`, on one machine with extended displays. A phone HUD over LAN is deferred to the next iteration.
 
 ## Operation modes
 

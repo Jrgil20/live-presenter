@@ -84,7 +84,7 @@ live-presenter/
 | Dual-stream audio + two-lane router with `HOLD`/`UNKNOWN` | Heavy GLTF/shaders (2.5D cards + parallax suffice) |
 | Accept-to-Advance in HUD; auto-advance only in guided lane (~400 ms countdown) | 100% local SLM inference (cloud API via `RouterProvider` in MVP) |
 
-Lane split: **Lane A** frontend/HUD (Jesús) and **Lane B** audio/router/whitelist (Jean), meeting at the four shared event families in [`docs/03-data-contracts.md`](./docs/03-data-contracts.md). Details: [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md).
+Lane split: **Lane A** frontend/HUD (Jean) and **Lane B** audio/router/whitelist (Jesús), meeting at the shared events in [`docs/03-data-contracts.md`](./docs/03-data-contracts.md). Details: [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md).
 
 ## Documentation index
 

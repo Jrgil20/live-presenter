@@ -26,8 +26,8 @@ Working style: use coding agents (Claude Code / OpenCode / agy) under human arch
 
 | Lane | Owner | Deliverables |
 | --- | --- | --- |
-| **A — Frontend 2.5D, choreography, HUD** | Jesús (`Jrgil20`) | 2.5D spatial graph; camera/card transitions with spring physics; `ANTICIPATING` private animation; live-build cascade; HUD control view (PIN, manual override, keyboard simulation `1..4` / `Q` / `Q1..Q3` / `Z` / `Backspace` from minute 30); `prefers-reduced-motion` |
-| **B — Voice pipeline, semantic router, closed inventory** | Jean (`jeanethS`) | Dual-stream audio capture (`mic_presenter` isolation, optional push-to-talk `mic_qa`); streaming ASR with domain bias; two-lane router (`~400–800 ms` lexical + `~1.2–2.5 s` semantic with `HOLD`/`UNKNOWN`) via `RouterProvider`; no fixed pure-cosine thresholds; strict whitelist validation (Zero Unseen Flows); polarity filter; cooldowns |
+| **A — Frontend 2.5D, choreography, HUD** | Jean (`jeanethS`) | 2.5D spatial graph; camera/card transitions with spring physics; `ANTICIPATING` private animation; live-build cascade; HUD control view (PIN, manual override, keyboard simulation `1..4` / `Q` / `Q1..Q3` / `Z` / `Backspace` from minute 30); `prefers-reduced-motion` |
+| **B — Voice pipeline, semantic router, closed inventory** | Jesús (`Jrgil20`) | Dual-stream audio capture (`mic_presenter` isolation, optional push-to-talk `mic_qa`); streaming ASR with domain bias; two-lane router (`~400–800 ms` lexical + `~1.2–2.5 s` semantic with `HOLD`/`UNKNOWN`) via `RouterProvider`; no fixed pure-cosine thresholds; strict whitelist validation (Zero Unseen Flows); polarity filter; cooldowns |
 
 Shared rule: do not edit the other lane's surfaces without agreement (`R-SC-04`). Both validate with `python3 scripts/check_contracts.py` before handing off.
 

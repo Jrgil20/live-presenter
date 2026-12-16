@@ -19,7 +19,7 @@ This repository currently holds only the specification, agent rules and contract
 
 Agree the shared contract in the first 20 minutes of the MVP session, then implement in parallel:
 
-- **Lane A (Jesús):** 2D-first canvas, latency-masking choreography, private HUD, keyboard simulation (`1..4`, `Q1..Q3`, `Z`/`Backspace`).
-- **Lane B (Jean):** dual-stream capture, streaming ASR with domain bias, two-lane router via `RouterProvider`, whitelist validation.
+- **Lane A (Jean):** 2D-first canvas, latency-masking choreography, private HUD, keyboard simulation (`1..4`, `Q1..Q3`, `Z`/`Backspace`).
+- **Lane B (Jesús):** dual-stream capture, streaming ASR with domain bias, two-lane router via `RouterProvider`, whitelist validation.
 
 Open contract questions that need a decision first are listed in `docs/07-open-questions-and-risks.md`.

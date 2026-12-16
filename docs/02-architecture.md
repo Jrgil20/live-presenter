@@ -98,7 +98,7 @@ Fluidity rules: interruptible springs redirect mid-flight if the speaker changes
 
 - Backend orchestrator and visual client exchange lightweight JSON messages over WebSocket (`docs/03-data-contracts.md`), decoupling inference from the 60 FPS animation loop.
 - **Public screen:** minimalist 2.5D canvas, live-build reveals, fluid camera, instant Q&A backup cards, zero technical controls or teleprompter traces.
-- **Speaker HUD:** interactive node graph, bilingual streaming transcript with active phrases highlighted, private candidate preview, pending steps indicator, prominent `UNDO`, `PIN` and force buttons. Responsive web version operable from a smartphone over LAN WebSocket when the main machine is occupied mirroring to the projector.
+- **Speaker HUD:** interactive node graph, bilingual streaming transcript with active phrases highlighted, private candidate preview, pending steps indicator, prominent `UNDO`, `PIN` and force buttons. Two same-origin windows on the main machine: `/hud` (speaker) and `/stage` (projector); a responsive smartphone HUD over LAN WebSocket is deferred to the next iteration.
 - **Same-machine sync:** `BroadcastChannel` between the projector window and the HUD window/tab in under 5 ms, without a complex server (`R-UI-08`).
 - **State authority (`D-01`):** Lane A (HUD) owns the active visual state and emits `ACTIVE_STATE_SYNC` (monotonic `state_version`, active node/step, `PIN`, `UNDO`) to Lane B's router; stale or out-of-order sync versions are rejected.
 - **Graceful degradation:** manual HUD keys (`1..4`, `Q1..Q3`, `Z`/`Backspace`) stay active if network, ASR or router fails (`R-AU-07`, `R-UI-09`).

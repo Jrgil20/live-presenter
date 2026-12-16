@@ -22,7 +22,7 @@ Offline: compile a whitelisted scene manifest (`meta`, `nodes[]` with revealable
 - **Audio isolation** (`R-AU-01`…`R-AU-07`): no diarization; manual HUD Q&A trigger if no `mic_qa`; `echoCancellation` + `noiseSuppression`; bilingual ASR with `glossary_bias`.
 - **Router stability** (`R-RT-01`…`R-RT-11`): abstain on doubt; weights `[0.2, 0.3, 0.5]`; polarity filter before node jump; 1,200 ms cooldown; UNDO blacklists reverted node 8–10 s; favor pending `REVEAL_STEP`; Accept-to-Advance unless guided lane with visible ~400 ms countdown.
 - **Visual contract** (`R-UI-01`…`R-UI-10`): `ANTICIPATING` only in HUD; public screen serene; spring `stiffness 120`, `damping 20`; stagger 60–90 ms; 150–250 ms transitions; `prefers-reduced-motion`; keyboard `1..4`, `Q1..Q3`, `Z`/`Backspace` always active.
-- **Contract discipline** (`R-SC-01`…`R-SC-08`): schemas in `schemas/` are normative; update schema + example + `docs/03-data-contracts.md` in one commit; lane A = frontend/HUD (Jesús), lane B = audio/router/whitelist (Jean).
+- **Contract discipline** (`R-SC-01`…`R-SC-08`): schemas in `schemas/` are normative; update schema + example + `docs/03-data-contracts.md` in one commit; lane A = frontend/HUD (Jean), lane B = audio/router/whitelist (Jesús).
 
 ## Repo commands
 
