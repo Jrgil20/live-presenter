@@ -11,4 +11,7 @@ export * from "./audio/streams.js";
 export * from "./audio/vad-segmenter.js";
 export * from "./audio/audio-pipeline.js";
 export * from "./asr/asr-provider.js";
+export * from "./asr/streaming-transport.js";
 export * from "./asr/simulated-asr-provider.js";
+export * from "./asr/assemblyai-asr-provider.js";
+export * from "./asr/deepgram-asr-provider.js";

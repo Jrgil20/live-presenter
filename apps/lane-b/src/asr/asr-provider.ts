@@ -19,11 +19,27 @@ export interface ResolvedAsrStartOptions {
   readonly languageHint: AsrLanguageHint;
 }
 
+export type AsrProviderState = "connecting" | "listening" | "degraded" | "stopped";
+
+export interface AsrProviderStatus {
+  readonly state: AsrProviderState;
+  readonly reason?: string;
+}
+
+export type AsrStatusListener = (status: AsrProviderStatus) => void;
+
+export interface AsrBiasUpdate {
+  readonly domainContext?: string;
+  readonly glossaryBias?: readonly string[];
+}
+
 export interface AsrProvider {
   start(options: AsrStartOptions): Promise<void>;
   stop(): Promise<void>;
   pushAudioChunk(chunk: Int16Array): void;
   onTranscript(listener: TranscriptListener): () => void;
+  onStatus(listener: AsrStatusListener): () => void;
+  updateBias?(update: AsrBiasUpdate): void;
 }
 
 /**

@@ -3,7 +3,9 @@ import {
   DEFAULT_ASR_LANGUAGE_HINT,
   type AsrLanguageHint,
   type AsrProvider,
+  type AsrProviderStatus,
   type AsrStartOptions,
+  type AsrStatusListener,
   type ResolvedAsrStartOptions,
   type TranscriptListener
 } from "./asr-provider.js";
@@ -168,6 +170,7 @@ export class SimulatedAsrProvider implements AsrProvider {
   private readonly chunksPerEmission: number;
   private readonly segmentIdPrefix: string;
   private readonly listeners = new Set<TranscriptListener>();
+  private readonly statusListeners = new Set<AsrStatusListener>();
 
   private started = false;
   private resolvedOptions: ResolvedAsrStartOptions | undefined;
@@ -219,10 +222,18 @@ export class SimulatedAsrProvider implements AsrProvider {
     this.nextFrameIndex = 0;
     this.chunksSinceEmission = 0;
     this.started = true;
+    this.emitStatus({ state: "listening" });
   }
 
   async stop(): Promise<void> {
     this.started = false;
+    this.emitStatus({ state: "stopped" });
+  }
+
+  private emitStatus(status: AsrProviderStatus): void {
+    for (const listener of [...this.statusListeners]) {
+      listener(status);
+    }
   }
 
   getStartOptions(): ResolvedAsrStartOptions | undefined {
@@ -267,6 +278,13 @@ export class SimulatedAsrProvider implements AsrProvider {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
+    };
+  }
+
+  onStatus(listener: AsrStatusListener): () => void {
+    this.statusListeners.add(listener);
+    return () => {
+      this.statusListeners.delete(listener);
     };
   }
 }

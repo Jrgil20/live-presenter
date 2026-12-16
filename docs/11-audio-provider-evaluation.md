@@ -34,6 +34,7 @@ Compare candidates using the **same bilingual recordings** before selecting an M
 ## Current Lane B implementation slice
 
 - Audio/ASR foundations: `SimulatedAsrProvider`, PCM framing, pure TS VAD/segmenter, bounded drop-oldest queue, role-isolated capture with PTT, manifest-to-ASR bias/language propagation.
+- Streaming ASR provider adapters: `AssemblyAiAsrProvider` (`assemblyai-stt-3-7-realtime` / `-agent`, `turn_order` → stable `segment_id`, `prompt` + `keyterms_prompt`, `UpdateConfiguration`) and `DeepgramAsrProvider` (`nova-3` `language=multi`, `language_hint`, repeated `keyterm`, `is_final`/`speech_final`/`UtteranceEnd` reconciliation, mid-stream `Configure`). Both accept an injected `AsrSocketFactory`, expose lifecycle status (`connecting`, `listening`, `degraded`, `stopped`) and emit `TRANSCRIPT_UPDATE` frames compatible with contract `0.2.0`; concrete socket transport/proxy and live benchmark calls remain pending.
 - Router stability foundations: `RouterProvider` port and JSON validation, sliding context window, `RouterEngine` with lexical/semantic orchestration, 1,200 ms post-transition cooldown, 8–10 s UNDO blacklist, pin suppression, whitelist gate and provider timeout fail-safe.
 
 ## Verified ASR audit update (2026-12-16)
@@ -98,7 +99,7 @@ Evaluate **AssemblyAI `assemblyai-stt-3-7-realtime`** and **AssemblyAI `assembly
 ## Remaining work for this module
 
 1. Record the three bilingual master takes and run the Node replay harness against AssemblyAI and Deepgram; fill the evidence table before closing `D-07`.
-2. Real streaming multilingual `AsrProvider` adapters and optional local Whisper adapter, with an internal provider-error/health signal that fails safe to `HOLD`.
+2. Wire concrete server-side socket transports/credential proxies to `AssemblyAiAsrProvider` and `DeepgramAsrProvider`, connect provider status `degraded` to the safe `HOLD` path, and add the optional local Whisper adapter.
 3. Browser Web Audio capture wiring from `getUserMedia` into the role-scoped PCM16 channels and `AudioAsrPipeline`.
 4. Real semantic `RouterProvider` adapter (fast cloud API in MVP) using the validated JSON decision shape; optional local SLM later behind the same port.
 5. Q&A matching path from `mic_qa` to `qa_bank` with off-inventory handling (`R-CI-04`) and end-to-end event wiring to Lane A.
