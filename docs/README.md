@@ -13,6 +13,7 @@ Structured specifications derived from the original proposal (`00-proposal-origi
 | [`06-mvp-roadmap.md`](./06-mvp-roadmap.md) | Roadmap phases, one-afternoon plan, lane split, definition of done | §8.4, §11 |
 | [`07-open-questions-and-risks.md`](./07-open-questions-and-risks.md) | Nine risks, technical gaps, contract inconsistencies, pending decisions | §5, §10, §11.3 |
 | [`08-glossary.md`](./08-glossary.md) | Bilingual term reference | — |
+| [`09-competitive-review.md`](./09-competitive-review.md) | Competitor evidence, spec review and interruption rehearsal | §5–§11, vendor documentation |
 | [`adr/`](./adr/README.md) | Architecture Decision Records (all currently Proposed) | — |
 
 Related directories: [`../rules/`](../rules/README.md) (normative invariants), [`../schemas/`](../schemas/README.md) (JSON Schemas), [`../examples/`](../examples/README.md) (reference payloads).
