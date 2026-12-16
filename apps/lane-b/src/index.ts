@@ -21,4 +21,5 @@ export * from "./asr/streaming-transport.js";
 export * from "./asr/simulated-asr-provider.js";
 export * from "./asr/assemblyai-asr-provider.js";
 export * from "./asr/deepgram-asr-provider.js";
+export * from "./asr/local-whisper-asr-provider.js";
 export * from "./harness/replay-harness.js";
