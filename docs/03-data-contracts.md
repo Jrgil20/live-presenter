@@ -1,0 +1,107 @@
+# Data Contracts
+
+Source: proposal §8.1, §8.2, §11.3. Normative schemas: [`schemas/manifest.schema.json`](../schemas/manifest.schema.json) and [`schemas/ws-events.schema.json`](../schemas/ws-events.schema.json). Rule prefix: `R-SC`, `R-CI`.
+
+Working contract version: **`0.1.0`** (2026-12-16). Fields described in prose by the proposal but without an explicit key are marked **Assumption** here and in the schema description.
+
+## 1. Scene manifest (`manifest.json`)
+
+Generated offline before the talk. Defines the spatial 2.5D topology, per-node revealable blocks and the indexed Q&A bank. Reference: [`examples/manifest.example.json`](../examples/manifest.example.json).
+
+### `meta`
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `presentation_id` | string | Unique presentation identifier |
+| `title` | string | Presentation title |
+| `speaker` | string | Speaker name |
+| `created_at` | string (date-time) | ISO-8601 timestamp |
+| `embedding_model` | string | Model used to embed nodes and Q&A patterns |
+| `domain_context` | string | High-level semantic description of the whole talk for contextual anchoring and anti-polysemy |
+| `glossary_bias` | string[] | Bilingual key terms, acronyms and protected entities for ASR/Router disambiguation, e.g. `"Chad: República del Chad"`, `"cold-start"`, `"embedding"` |
+| `voice_triggers` | object[] | Deterministic global verbal triggers: `{ phrase, action, target_id? }`, e.g. `"volver atrás"` → `UNDO_LAST_TRANSITION`, `"siguiente punto"` → `REVEAL_STEP` |
+
+### `nodes[]` (topic nodes)
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `topic_id` | string | Unique id, pattern `^[a-z][a-z0-9_]*$` (e.g. `node_intro`, `node_arch`, `node_metrics`) |
+| `title` | string | Visible title in graph and card header |
+| `semantic_anchors` | string[] | Key phrases and conceptual summary used for live semantic similarity |
+| `spatial` | object | `{ x, y, z, tilt_deg }` coordinates in 2.5D space |
+| `connected_to` | string[] | Node ids connected by graph edges (listed beside spatial coordinates in §8.1; modeled as a node-level field) |
+| `steps[]` | object[] | Revealable sub-elements (see below) |
+| `trigger_phrases` | string[] | Local verbal triggers forcing an immediate jump to this node (e.g. "veamos los números", "pasemos a la arquitectura") |
+
+### `nodes[].steps[]`
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `step_id` | string | Unique within the node |
+| `trigger_keywords` | string[] | Keywords for lexical/step detection |
+| `trigger_phrases` | string[] | Exact phrases that reveal this step |
+| `component_type` | enum | `heading`, `metric_card`, `code_block`, `micro_3d_chart`, `image` |
+| `payload` | object | Component-specific pre-approved content, rendered as-is; never generated live |
+
+### `qa_bank[]` (reactive Q&A cards)
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `qa_id` | string | Unique question id |
+| `question_patterns` | string[] | Semantic variants of the expected question |
+| `card_payload` | object | Short card title, key data point, pre-rendered chart/diagram and source |
+| `card_payload.title` | string | **Required**; short card title |
+| `card_payload.key_fact` | string | **Assumption** for "dato clave" |
+| `card_payload.visual_asset_url` | string | **Assumption** for "gráfico o diagrama pre-renderizado" |
+| `card_payload.source` | string | **Assumption** for "fuente de respaldo" |
+
+## 2. WebSocket events (state bus)
+
+One JSON message per WebSocket frame, discriminated by `type`. Schema: [`schemas/ws-events.schema.json`](../schemas/ws-events.schema.json). Valid sequence example: [`examples/ws-events.example.json`](../examples/ws-events.example.json).
+
+| Event family (§8.2) | `type` values | Shape | Window |
+| --- | --- | --- | --- |
+| `AUDIO_VAD_STATE` | `LISTENING` | `{ "type": "LISTENING", "rms_level": 0.42 }` | 0–150 ms |
+| `INTENT_CANDIDATE` | `ANTICIPATING` | `{ "type": "ANTICIPATING", "candidate_node_id": "node_metrics", "confidence": 0.78 }` | 150–500 ms |
+| `STATE_TRANSITION` | `GOTO_NODE` \| `REVEAL_STEP` \| `SHOW_QA_CARD` | `{ "type": "GOTO_NODE", "target_id": "node_metrics", "transition_ms": 450 }` · `REVEAL_STEP` adds `step_index` (integer ≥ 0) | 500–700 ms |
+| `MANUAL_OVERRIDE` | `PIN_NODE` \| `FORCE_GOTO` \| `DISMISS_QA` \| `UNDO_LAST_TRANSITION` | `{ "type": "PIN_NODE", "target_id": "node_metrics" }` · `FORCE_GOTO` requires `target_id`; `DISMISS_QA` and `UNDO_LAST_TRANSITION` need only `type` (optional `target_id` allowed) | On demand |
+
+### Semantic rules
+
+- `target_id` for `GOTO_NODE`, `REVEAL_STEP`, `PIN_NODE`, `FORCE_GOTO` is a `topic_id` present in the manifest. `SHOW_QA_CARD` targets a `qa_id`. Anything else is rejected with no visual change (`R-CI-03`).
+- `ANTICIPATING` is **HUD-only**. The public renderer must not treat it as a transition candidate until a confirmed `STATE_TRANSITION` arrives (`R-UI-01`).
+- `UNDO_LAST_TRANSITION` returns the camera to the previous node and triggers the 8–10 s blacklist (`R-RT-07`).
+- `transition_ms` is the requested transition duration (proposal example: `450`).
+- The MVP trace is a JSON array of executed `STATE_TRANSITION` events in chronological order; no timestamp field is required yet (`R-SC-06`).
+
+## 3. Initial MVP voice triggers
+
+Proposal §11.3 requires three direct verbal triggers in the initial manifest:
+
+| Phrase (verbatim) | Action | Target |
+| --- | --- | --- |
+| `"veamos los números"` | `GOTO_NODE` | `node_metrics` |
+| `"siguiente punto"` | `REVEAL_STEP` | Active node (no `target_id`) |
+| `"volver atrás"` | `UNDO_LAST_TRANSITION` | — (undoes last transition) |
+
+`scripts/check_contracts.py` enforces that these three phrases exist in `examples/manifest.example.json`.
+
+## 4. Resolved inconsistencies and pending decisions
+
+Found while turning §8 into schemas; full list in [`07-open-questions-and-risks.md`](./07-open-questions-and-risks.md).
+
+| Topic | Proposal conflict | Working resolution |
+| --- | --- | --- |
+| Step trigger name | §8.1 example says `"siguiente punto"` → `NEXT_STEP`; §8.2 uses `REVEAL_STEP` | Schema uses `REVEAL_STEP` (`R-SC-05`) |
+| Router label | §8.3 ternary says `ADVANCE_NODE`; §8.2 event is `GOTO_NODE` | Internal router label `ADVANCE_NODE` maps to visual event `GOTO_NODE` |
+| Event envelope | §8.2 headings name event families (`AUDIO_VAD_STATE`, …) while JSON examples carry only `type` | Message carries only `type`; family names are documentation labels |
+| Trigger vs confirmation | §8.1 says `trigger_phrases` force an immediate jump; §6 requires Accept-to-Advance confirmation | Working default: all visual advances follow `R-RT-09`; `UNDO` and manual overrides execute immediately. Needs product decision |
+| Q&A payload keys | §8.1 describes `card_payload` contents in prose only | `title` required; `key_fact`, `visual_asset_url`, `source` are working names (Assumption) |
+
+## 5. Validation
+
+```bash
+python3 scripts/check_contracts.py
+```
+
+Checks both schemas are valid JSON, validates the example manifest and event sequence, verifies id uniqueness, graph edge targets, whitelist references, the three MVP voice triggers, local Markdown links and agent-guide symlinks.
