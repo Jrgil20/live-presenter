@@ -193,9 +193,8 @@ test("remote step proposals stay private until accepted in copilot mode", () => 
   const { controller, views, shown, traces } = setup();
   controller.receive({
     type: "ANTICIPATING",
-    candidate_action: "REVEAL_STEP",
     candidate_node_id: "node_intro",
-    step_index: 1,
+    candidate_step_index: 1,
     confidence: 0.8
   });
   expect(controller.getState().proposal?.intent).toEqual({ type: "reveal", nodeId: "node_intro", stepIndex: 1 });
@@ -211,9 +210,8 @@ test("guided mode arms the countdown for a remote next-step proposal and can can
   first.controller.actions.setMode("guided");
   first.controller.receive({
     type: "ANTICIPATING",
-    candidate_action: "REVEAL_STEP",
     candidate_node_id: "node_intro",
-    step_index: 1,
+    candidate_step_index: 1,
     confidence: 0.8
   });
   expect(first.controller.getState().proposal?.countdownEndsAt).not.toBeNull();
@@ -225,9 +223,8 @@ test("guided mode arms the countdown for a remote next-step proposal and can can
   second.controller.actions.setMode("guided");
   second.controller.receive({
     type: "ANTICIPATING",
-    candidate_action: "REVEAL_STEP",
     candidate_node_id: "node_intro",
-    step_index: 1,
+    candidate_step_index: 1,
     confidence: 0.8
   });
   second.controller.key({ type: "escape" });
@@ -242,9 +239,8 @@ test("guided mode does not auto-advance a remote step that skips ahead", () => {
   controller.actions.setMode("guided");
   controller.receive({
     type: "ANTICIPATING",
-    candidate_action: "REVEAL_STEP",
     candidate_node_id: "node_arch",
-    step_index: 2,
+    candidate_step_index: 2,
     confidence: 0.8
   });
   expect(controller.getState().proposal?.countdownEndsAt).toBeNull();
@@ -253,52 +249,55 @@ test("guided mode does not auto-advance a remote step that skips ahead", () => {
   expect(shown()).toEqual(["node_arch", 0, null]);
 });
 
-test("remote QA card proposals require confirmation even in guided mode", () => {
-  const { controller, views, shown, traces } = setup();
-  controller.actions.setMode("guided");
-  controller.receive({
-    type: "ANTICIPATING",
-    candidate_action: "SHOW_QA_CARD",
-    candidate_qa_id: "qa_latency",
-    confidence: 0.81
-  });
-  expect(controller.getState().proposal?.intent).toEqual({ type: "show_qa", qaId: "qa_latency" });
-  expect(controller.getState().proposal?.countdownEndsAt).toBeNull();
-  vi.advanceTimersByTime(1_000);
-  expect(views).toHaveLength(1);
-  expect(shown()).toEqual(["node_intro", 0, null]);
-  controller.key({ type: "accept" });
-  expect(shown()).toEqual(["node_intro", 0, "qa_latency"]);
-  expect(traces).toEqual([{ type: "SHOW_QA_CARD", target_id: "qa_latency", transition_ms: 450 }]);
-});
-
-test("remote proposals with unknown targets are dropped without changing the view", () => {
+test("remote step proposals are dropped when node is inactive, step is visible/out-of-bounds, or a card is open", () => {
   const { controller, views } = setup();
   controller.receive({
     type: "ANTICIPATING",
-    candidate_action: "REVEAL_STEP",
     candidate_node_id: "node_unknown",
-    step_index: 0,
+    candidate_step_index: 0,
     confidence: 0.8
   });
   expect(controller.getState().proposal).toBeNull();
   controller.receive({
     type: "ANTICIPATING",
-    candidate_action: "SHOW_QA_CARD",
-    candidate_qa_id: "qa_unknown",
+    candidate_node_id: "node_arch",
+    candidate_step_index: 1,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal).toBeNull();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_intro",
+    candidate_step_index: 0,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal).toBeNull();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_intro",
+    candidate_step_index: 99,
     confidence: 0.8
   });
   expect(controller.getState().proposal).toBeNull();
   expect(views).toHaveLength(1);
+
+  controller.key({ type: "qa_index", index: 0 });
+  vi.advanceTimersByTime(2_000);
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_intro",
+    candidate_step_index: 1,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal).toBeNull();
 });
 
 test("a remote proposal becomes stale after the view changes", () => {
   const { controller, views, shown } = setup();
   controller.receive({
     type: "ANTICIPATING",
-    candidate_action: "REVEAL_STEP",
     candidate_node_id: "node_intro",
-    step_index: 1,
+    candidate_step_index: 1,
     confidence: 0.8
   });
   const staleId = controller.getState().proposal?.id;

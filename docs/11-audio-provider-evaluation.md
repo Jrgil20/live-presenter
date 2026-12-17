@@ -1,6 +1,6 @@
 # Audio and Intelligence Provider Evaluation
 
-Source: Lane B D5 provider proposal (2026-12-16) and decision `D-06` in [`10-ai-usage.md`](./10-ai-usage.md). **Status:** Lane B working plan; candidates have not been benchmarked against real cloud providers yet. Local simulated/loopback results below are labeled as harness/transport evidence, not provider benchmarks; vendor latency, WER and cost figures remain targets or `Pending`. The shared wire contract `0.3.0` (`D-08`) only adds remote step/card proposal branches over `0.2.0` and does not change provider boundaries (`R-SC-01`–`R-SC-05`).
+Source: Lane B D5 provider proposal (2026-12-16) and decision `D-06` in [`10-ai-usage.md`](./10-ai-usage.md). **Status:** Lane B working plan; candidates have not been benchmarked against real cloud providers yet. Local simulated/loopback results below are labeled as harness/transport evidence, not provider benchmarks; vendor latency, WER and cost figures remain targets or `Pending`. The shared wire contract `0.3.0` (`ADR-0008` / `D-08`) only adds optional `candidate_step_index` in `ANTICIPATING` over `0.2.0` and does not change provider boundaries (`R-SC-01`–`R-SC-05`).
 
 ## Candidate matrix for the MVP
 

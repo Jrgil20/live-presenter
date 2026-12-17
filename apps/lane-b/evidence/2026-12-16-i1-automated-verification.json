@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T02:55:00.218Z",
+  "generated_at": "2026-12-17T03:18:58.606Z",
   "contract_version": "0.3.0",
   "scope": "local-loopback-protocol-harness",
   "manifest": "examples/manifest.example.json",

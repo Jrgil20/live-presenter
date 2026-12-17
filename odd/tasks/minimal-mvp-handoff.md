@@ -7,8 +7,8 @@
 ## Current verified state
 
 - Both lane slices remain implemented on `main`; this session's changes are staged in one PR for review.
-- Verification baseline: `python3 scripts/check_contracts.py` (215 checks), `pnpm -r typecheck`, `pnpm -r test` (contracts 2 + Lane A 314 + Lane B 91 = 407 tests), `pnpm --filter @live-presenter/lane-a build` (non-blocking chunk-size warning only), and `pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/2026-12-16-i1-automated-verification.json` (4/4 checks).
-- Working contract **`0.3.0`** (`D-08`): additive `ANTICIPATING` branches for private remote `REVEAL_STEP` and `SHOW_QA_CARD` proposals; legacy node-jump shape from `0.2.0` unchanged.
+- Verification baseline: `python3 scripts/check_contracts.py` (216 checks), `pnpm -r typecheck`, `pnpm -r test` (contracts 2 + Lane A 305 + Lane B 91 = 398 tests), `pnpm --filter @live-presenter/lane-a build` (non-blocking chunk-size warning only), and `pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/2026-12-16-i1-automated-verification.json` (4/4 checks).
+- Working contract **`0.3.0`** (`ADR-0008` / `D-08`): optional zero-based `candidate_step_index` in `ANTICIPATING` for private remote `REVEAL_STEP` proposals; node-only jump shape from `0.2.0` unchanged; remote `mic_qa` card proposals deferred to a separate proposal.
 - Shared types and whitelist live in `@live-presenter/contracts` (`packages/contracts/`).
 - Automated I1 loopback evidence (`apps/lane-b/evidence/2026-12-16-i1-automated-verification.json`) covers HUD state sync, `/trace` order, `HOLD` abstention, immediate undo and 8–10 s blacklist (contract `0.3.0`). Browser/display rehearsal and human I3 pilot sign-off remain pending.
 
@@ -20,17 +20,18 @@
 - `packages/contracts` migration (`D-04`): shared types/whitelist extracted, both lanes import `@live-presenter/contracts`, no wire regression.
 - Lane A review follow-ups: `Object.hasOwn` frame-shape validation, template ID validation before persistence/publication/load, lightweight template ID list, HOLD/private-candidate unchanged-view test.
 - Automated I1 loopback harness `verify-i1` and evidence; no browser/latency claims.
-- Approved additive contract extension (`D-08`, contract `0.3.0`): schema/examples/`docs/03`/ADR-0005/ADR-0008 in sync; Lane B emits step/card proposals (`"siguiente punto"`, semantic `REVEAL_STEP`, `mic_qa` patterns/semantic/approved fallback); Lane A validates shape/whitelist/version/confidence and applies Accept-to-Advance/guided countdown only for the active node's next pending step; tests in both lanes.
+- Approved additive contract extension (`ADR-0008` / `D-08`, contract `0.3.0`): schema/examples/`docs/03`/ADR-0005/ADR-0008 in sync; Lane B emits `candidate_step_index` step proposals (`"siguiente punto"`, semantic `REVEAL_STEP`); Lane A validates shape/whitelist/active-node/step-bounds/open-card/version/confidence and applies Accept-to-Advance/guided countdown only for the active node's next pending step; tests in both lanes.
 - Closing documentation: README/STATUS/docs/02/docs/05/docs/06/docs/10/docs/11/ADR/spec/handoff updates and AI usage report under [`ai-usage/`](../../ai-usage/INDEX.md). Code-splitting reviewed: `World` is already lazy; templates stay synchronous for pre-mount (`R-UI-06`), warning left non-blocking.
 
 ## Decisions needed from humans (do not invent)
 
-1. **Microphone capture ownership:** decide whether Lane A browser captures PCM16 and streams to Lane B `/ws/session`, or a proxy/local bridge does. Physical microphone/PTT validation is human/hardware-only.
-2. **Template storage:** browser `localStorage` only (current) vs travel with the talk/manifest/approval.
-3. **S3 content approval:** both owners review/approve the demo manifest + 4 images (images exist and hash invalidation is tested).
-4. **A5/manual validation:** target projector/display legibility, screen reader, final look review, two physical displays, and I2 live interruption rehearsal / I3 pilot judgment.
+1. **Remote `mic_qa` card proposals:** `ADR-0008` covers step proposals via `candidate_step_index` in `0.3.0`; remote Q&A card proposals from `mic_qa` remain for a separate additive proposal.
+2. **Microphone capture ownership:** decide whether Lane A browser captures PCM16 and streams to Lane B `/ws/session`, or a proxy/local bridge does. Physical microphone/PTT validation is human/hardware-only.
+3. **Template storage:** browser `localStorage` only (current) vs travel with the talk/manifest/approval.
+4. **S3 content approval:** both owners review/approve the demo manifest + 4 images (images exist and hash invalidation is tested).
+5. **A5/manual validation:** target projector/display legibility, screen reader, final look review, two physical displays, and I2 live interruption rehearsal / I3 pilot judgment.
 
-Remote step/card proposal extension is resolved (`D-08`, approved 2026-12-16).
+Remote step proposal extension is resolved (`ADR-0008` / `D-08`, approved 2026-12-16).
 
 ## Agent-suitable next tasks
 

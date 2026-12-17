@@ -313,12 +313,9 @@ export async function runI1VerificationHarness(
 
     const finalTrace = await readTrace();
     const anticipatingNodeId =
-      anticipatingEvent.type === "ANTICIPATING" && "candidate_node_id" in anticipatingEvent
-        ? anticipatingEvent.candidate_node_id
-        : null;
+      anticipatingEvent.type === "ANTICIPATING" ? anticipatingEvent.candidate_node_id : null;
     const anticipatingAfterExpiryNodeId =
-      anticipatingAfterExpiry.type === "ANTICIPATING" &&
-      "candidate_node_id" in anticipatingAfterExpiry
+      anticipatingAfterExpiry.type === "ANTICIPATING"
         ? anticipatingAfterExpiry.candidate_node_id
         : null;
     const undoTargetId =

@@ -30,28 +30,8 @@ function validate(o: Obj): boolean {
   switch (o["type"]) {
     case "LISTENING":
       return shape(o, { rms_level: unit });
-    case "ANTICIPATING": {
-      if (Object.hasOwn(o, "candidate_action")) {
-        const action = o["candidate_action"];
-        if (action === "REVEAL_STEP") {
-          return shape(o, {
-            candidate_action: (v) => v === "REVEAL_STEP",
-            candidate_node_id: str,
-            step_index: int,
-            confidence: unit
-          });
-        }
-        if (action === "SHOW_QA_CARD") {
-          return shape(o, {
-            candidate_action: (v) => v === "SHOW_QA_CARD",
-            candidate_qa_id: str,
-            confidence: unit
-          });
-        }
-        return false;
-      }
-      return shape(o, { candidate_node_id: str, confidence: unit });
-    }
+    case "ANTICIPATING":
+      return shape(o, { candidate_node_id: str, confidence: unit }, { candidate_step_index: int });
     case "GOTO_NODE":
     case "SHOW_QA_CARD":
       return shape(o, { target_id: str, transition_ms: ms });
@@ -115,24 +95,17 @@ export function interpret(event: WsEvent): InboundEffect {
         }
       };
     case "ANTICIPATING":
-      if ("candidate_action" in event) {
-        return event.candidate_action === "REVEAL_STEP"
-          ? {
-              type: "propose",
-              intent: { type: "reveal", nodeId: event.candidate_node_id, stepIndex: event.step_index },
-              confidence: event.confidence
-            }
-          : {
-              type: "propose",
-              intent: { type: "show_qa", qaId: event.candidate_qa_id },
-              confidence: event.confidence
-            };
-      }
-      return {
-        type: "propose",
-        intent: { type: "goto", nodeId: event.candidate_node_id },
-        confidence: event.confidence
-      };
+      return event.candidate_step_index !== undefined
+        ? {
+            type: "propose",
+            intent: { type: "reveal", nodeId: event.candidate_node_id, stepIndex: event.candidate_step_index },
+            confidence: event.confidence
+          }
+        : {
+            type: "propose",
+            intent: { type: "goto", nodeId: event.candidate_node_id },
+            confidence: event.confidence
+          };
     case "UNDO_LAST_TRANSITION":
       return { type: "undo" };
     default:

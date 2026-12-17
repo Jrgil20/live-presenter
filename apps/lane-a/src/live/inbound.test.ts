@@ -37,18 +37,11 @@ describe("parseFrame", () => {
     ["empty candidate", { type: "ANTICIPATING", candidate_node_id: "", confidence: 0.5 }],
     ["confidence above 1", { type: "ANTICIPATING", candidate_node_id: "a", confidence: 2 }],
     ["confidence below 0", { type: "ANTICIPATING", candidate_node_id: "a", confidence: -0.1 }],
-    ["anticipating unknown action", { type: "ANTICIPATING", candidate_action: "GOTO_NODE", candidate_node_id: "a", confidence: 0.5 }],
-    ["anticipating step missing index", { type: "ANTICIPATING", candidate_action: "REVEAL_STEP", candidate_node_id: "a", confidence: 0.5 }],
-    ["anticipating step empty node", { type: "ANTICIPATING", candidate_action: "REVEAL_STEP", candidate_node_id: "", step_index: 0, confidence: 0.5 }],
-    ["anticipating step fractional index", { type: "ANTICIPATING", candidate_action: "REVEAL_STEP", candidate_node_id: "a", step_index: 0.5, confidence: 0.5 }],
-    ["anticipating step negative index", { type: "ANTICIPATING", candidate_action: "REVEAL_STEP", candidate_node_id: "a", step_index: -1, confidence: 0.5 }],
-    ["anticipating step confidence above 1", { type: "ANTICIPATING", candidate_action: "REVEAL_STEP", candidate_node_id: "a", step_index: 0, confidence: 1.1 }],
-    ["anticipating step with card id", { type: "ANTICIPATING", candidate_action: "REVEAL_STEP", candidate_node_id: "a", step_index: 0, confidence: 0.5, candidate_qa_id: "q" }],
-    ["anticipating card missing qa id", { type: "ANTICIPATING", candidate_action: "SHOW_QA_CARD", confidence: 0.5 }],
-    ["anticipating card empty qa id", { type: "ANTICIPATING", candidate_action: "SHOW_QA_CARD", candidate_qa_id: "", confidence: 0.5 }],
-    ["anticipating card negative confidence", { type: "ANTICIPATING", candidate_action: "SHOW_QA_CARD", candidate_qa_id: "q", confidence: -1 }],
-    ["anticipating card with node id", { type: "ANTICIPATING", candidate_action: "SHOW_QA_CARD", candidate_qa_id: "q", candidate_node_id: "a", confidence: 0.5 }],
-    ["anticipating card extra step", { type: "ANTICIPATING", candidate_action: "SHOW_QA_CARD", candidate_qa_id: "q", step_index: 0, confidence: 0.5 }],
+    ["anticipating fractional step", { type: "ANTICIPATING", candidate_node_id: "a", candidate_step_index: 0.5, confidence: 0.5 }],
+    ["anticipating negative step", { type: "ANTICIPATING", candidate_node_id: "a", candidate_step_index: -1, confidence: 0.5 }],
+    ["anticipating string step", { type: "ANTICIPATING", candidate_node_id: "a", candidate_step_index: "0", confidence: 0.5 }],
+    ["anticipating unknown field", { type: "ANTICIPATING", candidate_node_id: "a", step_index: 0, confidence: 0.5 }],
+    ["anticipating unknown action field", { type: "ANTICIPATING", candidate_action: "REVEAL_STEP", candidate_node_id: "a", confidence: 0.5 }],
     ["goto without ms", { type: "GOTO_NODE", target_id: "a" }],
     ["goto negative ms", { type: "GOTO_NODE", target_id: "a", transition_ms: -1 }],
     ["reveal fractional step", { type: "REVEAL_STEP", target_id: "a", step_index: 0.5, transition_ms: 1 }],
@@ -79,8 +72,7 @@ describe("parseFrame", () => {
     expect(ok({ type: "GOTO_NODE", target_id: "a", transition_ms: 0 })).not.toBeNull();
     expect(ok({ type: "TRANSCRIPT_UPDATE", segment_id: "s", text: "", is_final: false, language: "es" })).not.toBeNull();
     expect(ok({ type: "UNDO_LAST_TRANSITION", target_id: "a" })).not.toBeNull();
-    expect(ok({ type: "ANTICIPATING", candidate_action: "REVEAL_STEP", candidate_node_id: "a", step_index: 0, confidence: 0 })).not.toBeNull();
-    expect(ok({ type: "ANTICIPATING", candidate_action: "SHOW_QA_CARD", candidate_qa_id: "qa", confidence: 1 })).not.toBeNull();
+    expect(ok({ type: "ANTICIPATING", candidate_node_id: "a", candidate_step_index: 0, confidence: 0 })).not.toBeNull();
   });
 });
 
@@ -98,16 +90,11 @@ describe("interpret", () => {
       confidence: 0.7
     });
     expect(
-      e({ type: "ANTICIPATING", candidate_action: "REVEAL_STEP", candidate_node_id: "node_arch", step_index: 1, confidence: 0.8 })
+      e({ type: "ANTICIPATING", candidate_node_id: "node_arch", candidate_step_index: 1, confidence: 0.8 })
     ).toEqual({
       type: "propose",
       intent: { type: "reveal", nodeId: "node_arch", stepIndex: 1 },
       confidence: 0.8
-    });
-    expect(e({ type: "ANTICIPATING", candidate_action: "SHOW_QA_CARD", candidate_qa_id: "qa_latency", confidence: 0.81 })).toEqual({
-      type: "propose",
-      intent: { type: "show_qa", qaId: "qa_latency" },
-      confidence: 0.81
     });
     expect(e({ type: "UNDO_LAST_TRANSITION" })).toEqual({ type: "undo" });
   });

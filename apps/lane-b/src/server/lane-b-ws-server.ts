@@ -94,9 +94,8 @@ function anticipatingProposal(
   if (candidate.action === "REVEAL_STEP") {
     return {
       type: "ANTICIPATING",
-      candidate_action: "REVEAL_STEP",
       candidate_node_id: candidate.target_id,
-      step_index: candidate.step_index,
+      candidate_step_index: candidate.step_index,
       confidence: candidate.confidence ?? fallbackConfidence
     };
   }
@@ -221,8 +220,8 @@ function acceptWebSocketUpgrade(
  * Localhost Lane B HTTP + WebSocket server providing:
  * - `/ws/asr-proxy`: server-side credential proxy keeping ASR API keys off browsers
  * - `/ws/session`: contract `0.3.0` state-bus bridge (`LISTENING`, `TRANSCRIPT_UPDATE`,
- *   `ANTICIPATING` node/step/card proposals, `UNDO_LAST_TRANSITION`, `ACTIVE_STATE_SYNC`, `MANUAL_OVERRIDE`,
- *   `STATE_TRANSITION`)
+ *   `ANTICIPATING` node and step proposals per `ADR-0008`, `UNDO_LAST_TRANSITION`, `ACTIVE_STATE_SYNC`,
+ *   `MANUAL_OVERRIDE`, `STATE_TRANSITION`)
  * - `GET /health` and `GET /trace` (`R-SC-06` chronological JSON array)
  */
 export async function createLaneBWsServer(
@@ -307,26 +306,7 @@ export async function createLaneBWsServer(
 
   const unbindQaTranscript = options.qaAsrProvider?.onTranscript((frame) => {
     broadcast(frame);
-    const qaResult = qaRouter.evaluateTranscript(frame, { role: "mic_qa" });
-    if (qaResult.kind === "PRELOAD_QA") {
-      broadcast({
-        type: "ANTICIPATING",
-        candidate_action: "SHOW_QA_CARD",
-        candidate_qa_id: qaResult.candidate.target_id,
-        confidence: qaResult.candidate.confidence
-      });
-    } else if (
-      frame.is_final &&
-      qaResult.kind === "OFF_INVENTORY" &&
-      qaResult.resolution === "FALLBACK_CARD"
-    ) {
-      broadcast({
-        type: "ANTICIPATING",
-        candidate_action: "SHOW_QA_CARD",
-        candidate_qa_id: qaResult.fallbackCandidate.target_id,
-        confidence: qaResult.fallbackCandidate.confidence
-      });
-    }
+    qaRouter.evaluateTranscript(frame, { role: "mic_qa" });
   });
 
   const handleInboundSessionJson = (rawText: string): void => {

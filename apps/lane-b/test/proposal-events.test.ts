@@ -21,18 +21,10 @@ function loadExampleManifest(): Manifest {
   return JSON.parse(readFileSync(url, "utf8")) as Manifest;
 }
 
-type StepProposal = Extract<AnticipatingEvent, { candidate_action: "REVEAL_STEP" }>;
-type CardProposal = Extract<AnticipatingEvent, { candidate_action: "SHOW_QA_CARD" }>;
+type StepProposal = AnticipatingEvent & { candidate_step_index: number };
 
 const isStepProposal = (event: WsEvent): event is StepProposal =>
-  event.type === "ANTICIPATING" &&
-  "candidate_action" in event &&
-  event.candidate_action === "REVEAL_STEP";
-
-const isCardProposal = (event: WsEvent): event is CardProposal =>
-  event.type === "ANTICIPATING" &&
-  "candidate_action" in event &&
-  event.candidate_action === "SHOW_QA_CARD";
+  event.type === "ANTICIPATING" && typeof event.candidate_step_index === "number";
 
 function waitForEvent<T extends WsEvent>(
   socket: AsrSocket,
@@ -84,7 +76,7 @@ function sendJson(socket: AsrSocket, payload: unknown): void {
   socket.send(JSON.stringify(payload));
 }
 
-test("LaneBWsServer emits an additive REVEAL_STEP ANTICIPATING proposal for 'siguiente punto'", async () => {
+test("LaneBWsServer emits an ADR-0008 ANTICIPATING step proposal for 'siguiente punto'", async () => {
   const manifest = loadExampleManifest();
   const presenter = new SimulatedAsrProvider([
     { text: "siguiente punto", language: "es", partials: [] }
@@ -122,9 +114,8 @@ test("LaneBWsServer emits an additive REVEAL_STEP ANTICIPATING proposal for 'sig
 
     assert.deepEqual(proposal, {
       type: "ANTICIPATING",
-      candidate_action: "REVEAL_STEP",
       candidate_node_id: "node_arch",
-      step_index: 1,
+      candidate_step_index: 1,
       confidence: 0.9
     });
     assert.equal(server.trace.size, 0);
@@ -135,7 +126,7 @@ test("LaneBWsServer emits an additive REVEAL_STEP ANTICIPATING proposal for 'sig
   }
 });
 
-test("LaneBWsServer emits a REVEAL_STEP proposal for the semantic lane", async () => {
+test("LaneBWsServer emits an ADR-0008 step proposal for the semantic lane", async () => {
   const manifest = loadExampleManifest();
   const presenter = new SimulatedAsrProvider([
     { text: "avanza un bloque mas en esta seccion", language: "es", partials: [] }
@@ -177,9 +168,8 @@ test("LaneBWsServer emits a REVEAL_STEP proposal for the semantic lane", async (
 
     assert.deepEqual(proposal, {
       type: "ANTICIPATING",
-      candidate_action: "REVEAL_STEP",
       candidate_node_id: "node_arch",
-      step_index: 1,
+      candidate_step_index: 1,
       confidence: 0.77
     });
   } finally {
@@ -189,22 +179,13 @@ test("LaneBWsServer emits a REVEAL_STEP proposal for the semantic lane", async (
   }
 });
 
-test("LaneBWsServer maps mic_qa question patterns to SHOW_QA_CARD proposals without presenter leakage", async () => {
+test("LaneBWsServer holds without emitting ANTICIPATING on negated 'siguiente punto' or when all steps are visible", async () => {
   const manifest = loadExampleManifest();
-  const question = "Disculpa, ¿cuál es la latencia real del sistema?";
   const presenter = new SimulatedAsrProvider([
-    { text: question, language: "es", partials: [] }
+    { text: "todavía no, siguiente punto", language: "es", partials: [] },
+    { text: "siguiente punto", language: "es", partials: [] }
   ]);
-  const qa = new SimulatedAsrProvider(
-    [{ text: question, language: "es", partials: [] }],
-    { segmentIdPrefix: "qa" }
-  );
   await presenter.start({
-    domainContext: manifest.meta.domain_context,
-    glossaryBias: manifest.meta.glossary_bias,
-    languageHint: "auto"
-  });
-  await qa.start({
     domainContext: manifest.meta.domain_context,
     glossaryBias: manifest.meta.glossary_bias,
     languageHint: "auto"
@@ -212,65 +193,80 @@ test("LaneBWsServer maps mic_qa question patterns to SHOW_QA_CARD proposals with
   const server = await createLaneBWsServer({
     manifest,
     presenterAsrProvider: presenter,
-    qaAsrProvider: qa,
     now: () => 1_000
   });
   const socket = await connectSession(server.wsBaseUrl);
   try {
-    let presenterMadeCardProposal = false;
+    const receivedAnticipating: WsEvent[] = [];
     socket.addEventListener("message", (raw) => {
       const data = (raw as { data?: unknown }).data;
       if (typeof data !== "string") {
         return;
       }
       const parsed = JSON.parse(data) as WsEvent;
-      if (isCardProposal(parsed) && parsed.candidate_qa_id === "qa_latency") {
-        presenterMadeCardProposal = true;
+      if (parsed.type === "ANTICIPATING") {
+        receivedAnticipating.push(parsed);
       }
     });
 
-    const presenterTranscript = waitForEvent(
+    sendJson(socket, {
+      type: "ACTIVE_STATE_SYNC",
+      state_version: 1,
+      active_node_id: "node_arch",
+      active_step_index: 1,
+      pinned: false
+    } satisfies ActiveStateSyncEvent);
+    await waitForCondition(
+      () =>
+        server.engine.getState().activeNodeId === "node_arch" &&
+        server.engine.getState().activeStepIndex === 1,
+      "first ACTIVE_STATE_SYNC"
+    );
+
+    const firstTranscript = waitForEvent(
       socket,
       (event): event is Extract<WsEvent, { type: "TRANSCRIPT_UPDATE" }> =>
-        event.type === "TRANSCRIPT_UPDATE" &&
-        event.segment_id === "seg_001" &&
-        event.is_final
+        event.type === "TRANSCRIPT_UPDATE" && event.segment_id === "seg_001" && event.is_final
     );
     presenter.pushAudioChunk(new Int16Array(1));
-    await presenterTranscript;
+    await firstTranscript;
+
+    const archStepCount =
+      manifest.nodes.find((node) => node.topic_id === "node_arch")?.steps.length ?? 0;
+    sendJson(socket, {
+      type: "ACTIVE_STATE_SYNC",
+      state_version: 2,
+      active_node_id: "node_arch",
+      active_step_index: archStepCount,
+      pinned: false
+    } satisfies ActiveStateSyncEvent);
+    await waitForCondition(
+      () => server.engine.getState().activeStepIndex === archStepCount,
+      "all-visible ACTIVE_STATE_SYNC"
+    );
+
+    const secondTranscript = waitForEvent(
+      socket,
+      (event): event is Extract<WsEvent, { type: "TRANSCRIPT_UPDATE" }> =>
+        event.type === "TRANSCRIPT_UPDATE" && event.segment_id === "seg_002" && event.is_final
+    );
+    presenter.pushAudioChunk(new Int16Array(1));
+    await secondTranscript;
     await new Promise((resolve) => setTimeout(resolve, 30));
-    assert.equal(presenterMadeCardProposal, false);
 
-    const cardPromise = waitForEvent(socket, isCardProposal);
-    qa.pushAudioChunk(new Int16Array(1));
-    const proposal = await cardPromise;
-
-    assert.equal(proposal.type, "ANTICIPATING");
-    assert.equal(proposal.candidate_action, "SHOW_QA_CARD");
-    assert.equal(proposal.candidate_qa_id, "qa_latency");
-    assert.ok(Number.isFinite(proposal.confidence));
-    assert.ok(proposal.confidence >= 0 && proposal.confidence <= 1);
+    assert.deepEqual(receivedAnticipating, []);
   } finally {
     socket.close();
     await server.close();
     await presenter.stop();
-    await qa.stop();
   }
 });
 
-test("LaneBWsServer maps an off-inventory final mic_qa question to an approved fallback card proposal", async () => {
+test("LaneBWsServer streams mic_qa transcripts without emitting ANTICIPATING card frames under ADR-0008", async () => {
   const manifest = loadExampleManifest();
-  manifest.qa_bank.push({
-    qa_id: "qa_fallback",
-    question_patterns: ["pregunta general fuera de agenda"],
-    card_payload: {
-      title: "Conversación post-charla",
-      key_fact: "Podemos revisar este punto al cierre de la sesión"
-    }
-  });
   const presenter = new SimulatedAsrProvider([]);
   const qa = new SimulatedAsrProvider(
-    [{ text: "¿Tienen roadmap de integración con ERP?", language: "es", partials: [] }],
+    [{ text: "Disculpa, ¿cuál es la latencia real del sistema?", language: "es", partials: [] }],
     { segmentIdPrefix: "qa" }
   );
   await presenter.start({
@@ -291,16 +287,28 @@ test("LaneBWsServer maps an off-inventory final mic_qa question to an approved f
   });
   const socket = await connectSession(server.wsBaseUrl, "?role=mic_qa");
   try {
-    const cardPromise = waitForEvent(socket, isCardProposal);
-    qa.pushAudioChunk(new Int16Array(1));
-    const proposal = await cardPromise;
-
-    assert.deepEqual(proposal, {
-      type: "ANTICIPATING",
-      candidate_action: "SHOW_QA_CARD",
-      candidate_qa_id: "qa_fallback",
-      confidence: 0
+    const receivedAnticipating: WsEvent[] = [];
+    socket.addEventListener("message", (raw) => {
+      const data = (raw as { data?: unknown }).data;
+      if (typeof data !== "string") {
+        return;
+      }
+      const parsed = JSON.parse(data) as WsEvent;
+      if (parsed.type === "ANTICIPATING") {
+        receivedAnticipating.push(parsed);
+      }
     });
+
+    const qaTranscript = waitForEvent(
+      socket,
+      (event): event is Extract<WsEvent, { type: "TRANSCRIPT_UPDATE" }> =>
+        event.type === "TRANSCRIPT_UPDATE" && event.segment_id === "qa_001" && event.is_final
+    );
+    qa.pushAudioChunk(new Int16Array(1));
+    await qaTranscript;
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    assert.deepEqual(receivedAnticipating, []);
   } finally {
     socket.close();
     await server.close();

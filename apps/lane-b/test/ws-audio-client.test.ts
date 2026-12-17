@@ -208,18 +208,9 @@ test("WsAudioClient sends typed control events and emits only valid WsEvent mess
   socket.emit("message", {
     data: JSON.stringify({
       type: "ANTICIPATING",
-      candidate_action: "REVEAL_STEP",
       candidate_node_id: "node_arch",
-      step_index: 1,
+      candidate_step_index: 1,
       confidence: 0.8
-    })
-  });
-  socket.emit("message", {
-    data: JSON.stringify({
-      type: "ANTICIPATING",
-      candidate_action: "SHOW_QA_CARD",
-      candidate_qa_id: "qa_latency",
-      confidence: 0.81
     })
   });
   socket.emit("message", { data: "not json" });
@@ -237,22 +228,15 @@ test("WsAudioClient sends typed control events and emits only valid WsEvent mess
     },
     {
       type: "ANTICIPATING",
-      candidate_action: "REVEAL_STEP",
       candidate_node_id: "node_arch",
-      step_index: 1,
+      candidate_step_index: 1,
       confidence: 0.8
-    },
-    {
-      type: "ANTICIPATING",
-      candidate_action: "SHOW_QA_CARD",
-      candidate_qa_id: "qa_latency",
-      confidence: 0.81
     }
   ]);
 
   unsubscribe();
   socket.emit("message", { data: JSON.stringify({ type: "LISTENING", rms_level: 0.5 }) });
-  assert.equal(received.length, 4);
+  assert.equal(received.length, 3);
 
   client.close();
 });

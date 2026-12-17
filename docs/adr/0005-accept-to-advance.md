@@ -11,7 +11,7 @@ Losing control of what is projected creates stage anxiety. Automatic transitions
 
 Default to **Accept-to-Advance**: the router preloads the candidate privately in the HUD and the speaker confirms with a click, tap or clicker key before the public screen transitions. Automatic advance is allowed only in guided-lane mode with a visible ~400 ms countdown. `UNDO_LAST_TRANSITION` and manual overrides execute immediately.
 
-Remote step and card proposals use the additive `ANTICIPATING` contract branches (`candidate_action: "REVEAL_STEP"` with `candidate_node_id` + `step_index`, or `candidate_action: "SHOW_QA_CARD"` with `candidate_qa_id`, plus `confidence`). The legacy node-jump payload remains valid. Preview identity and `state_version` stay local to the HUD; only the active node's next pending step in guided mode gets the countdown. Jumps, skipped steps and cards always await confirmation (contract `0.3.0`, `D-08`).
+Remote step proposals use optional zero-based `candidate_step_index` on `ANTICIPATING` (`ADR-0008`, contract `0.3.0`), while node jumps omit the field. Preview identity and `state_version` stay local to the HUD; only the active node's next pending step in guided mode gets the countdown. Jumps and skipped steps always await confirmation; remote `mic_qa` card proposals remain deferred to a separate proposal.
 
 ## Alternatives considered
 

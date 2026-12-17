@@ -224,30 +224,22 @@ def check_event_semantics(events: list, manifest: dict, label: str) -> None:
         if event_type == "SHOW_QA_CARD" and target_id not in qa_ids:
             fail(f"{label}[{index}]: SHOW_QA_CARD targets unknown qa_id {target_id!r}")
         if event_type == "ANTICIPATING":
-            candidate_action = event.get("candidate_action")
-            if candidate_action == "SHOW_QA_CARD":
-                if event.get("candidate_qa_id") not in qa_ids:
+            candidate_id = event.get("candidate_node_id")
+            if candidate_id not in node_ids:
+                fail(
+                    f"{label}[{index}]: ANTICIPATING candidate_node_id {candidate_id!r} is not a manifest node"
+                )
+            if "candidate_step_index" in event:
+                step_index = event.get("candidate_step_index")
+                node = next(
+                    (n for n in manifest.get("nodes", []) if n.get("topic_id") == candidate_id),
+                    None,
+                )
+                if node is not None and isinstance(step_index, int) and step_index >= len(node.get("steps", [])):
                     fail(
-                        f"{label}[{index}]: ANTICIPATING SHOW_QA_CARD candidate_qa_id "
-                        f"{event.get('candidate_qa_id')!r} is not a manifest qa_id"
+                        f"{label}[{index}]: ANTICIPATING candidate_step_index {step_index} "
+                        f"out of range for {candidate_id!r}"
                     )
-            else:
-                candidate_id = event.get("candidate_node_id")
-                if candidate_id not in node_ids:
-                    fail(
-                        f"{label}[{index}]: ANTICIPATING candidate_node_id {candidate_id!r} is not a manifest node"
-                    )
-                if candidate_action == "REVEAL_STEP":
-                    step_index = event.get("step_index")
-                    node = next(
-                        (n for n in manifest.get("nodes", []) if n.get("topic_id") == candidate_id),
-                        None,
-                    )
-                    if node is not None and isinstance(step_index, int) and step_index >= len(node.get("steps", [])):
-                        fail(
-                            f"{label}[{index}]: ANTICIPATING REVEAL_STEP step_index {step_index} "
-                            f"out of range for {candidate_id!r}"
-                        )
         if event_type == "REVEAL_STEP":
             step_index = event.get("step_index")
             node = next((n for n in manifest.get("nodes", []) if n.get("topic_id") == target_id), None)
