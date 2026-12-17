@@ -1,0 +1,109 @@
+{
+  "probe_kind": "external-agy-cli-bridge-simulation",
+  "generated_at": "2026-12-17T01:40:42.740Z",
+  "manifest": "examples/manifest.example.json",
+  "external_provider": {
+    "name": "agy (Antigravity CLI)",
+    "model": "gemini-4-hydrogen-medium",
+    "auth_mode": "personal Google login (AGY_ALLOW_OAUTH=1; GEMINI_API_KEY not set)",
+    "warning": "Delegation used the personal Google login; Antigravity terms may be affected. Maintainer explicitly authorized this external simulation for hobby goal closure.",
+    "transport": "temporary local loopback HTTP bridge -> agy CLI subprocess; real fetch and CloudSemanticRouterProvider path",
+    "note": "Not an AssemblyAI/Deepgram/Anthropic/OpenAI/Gemini API-key result. Decisions and timings are from the external agy/Gemini CLI call through a local bridge; D-07 ASR provider metrics and WER remain Pending."
+  },
+  "environment_probe": {
+    "provider_from_process_env_before_local_config": "undefined",
+    "provider_from_process_env_with_local_config": "defined",
+    "router_provider": "openai-compatible",
+    "router_model": "agy-gemini-4-hydrogen-medium",
+    "router_base_url": "http://127.0.0.1:37771/v1",
+    "router_api_key_configured": true,
+    "probe_engine_timeout_ms": 30000,
+    "default_router_engine_timeout_ms": 2500
+  },
+  "agy_cli_calls": [
+    {
+      "utterance": "revisemos las cifras de rendimiento y presupuesto de latencia",
+      "duration_ms": 7016.495
+    },
+    {
+      "utterance": "hoy no vamos a entrar en métricas de costos",
+      "duration_ms": 5896.193
+    },
+    {
+      "utterance": "tal vez veamos algo después",
+      "duration_ms": 6291.517
+    }
+  ],
+  "probes": [
+    {
+      "id": "paraphrase",
+      "utterance": "revisemos las cifras de rendimiento y presupuesto de latencia",
+      "expected_kind": "PRELOAD",
+      "expected_target_id": "node_metrics",
+      "result": {
+        "kind": "PRELOAD",
+        "lane": "semantic",
+        "candidate": {
+          "action": "GOTO_NODE",
+          "target_id": "node_metrics",
+          "confidence": 0.9,
+          "source": "semantic"
+        }
+      },
+      "duration_ms": 7047.302,
+      "passed": true
+    },
+    {
+      "id": "negation_trap",
+      "utterance": "hoy no vamos a entrar en métricas de costos",
+      "expected_kind": "HOLD",
+      "result": {
+        "kind": "HOLD",
+        "lane": "semantic",
+        "reason": "Negated mention of cost metrics"
+      },
+      "duration_ms": 5900.446,
+      "passed": true
+    },
+    {
+      "id": "ambiguous",
+      "utterance": "tal vez veamos algo después",
+      "expected_kind": "HOLD",
+      "result": {
+        "kind": "HOLD",
+        "lane": "semantic",
+        "reason": "Deferred and tentative speech"
+      },
+      "duration_ms": 6296.142,
+      "passed": true
+    }
+  ],
+  "fail_safe": [
+    {
+      "id": "error",
+      "utterance": "produce un error local controlado",
+      "expected_reason": "PROVIDER_ERROR",
+      "result": {
+        "kind": "HOLD",
+        "lane": "semantic",
+        "reason": "PROVIDER_ERROR"
+      },
+      "duration_ms": 4.73,
+      "passed": true
+    },
+    {
+      "id": "timeout",
+      "utterance": "produce un timeout local controlado",
+      "expected_reason": "PROVIDER_TIMEOUT",
+      "result": {
+        "kind": "HOLD",
+        "lane": "semantic",
+        "reason": "PROVIDER_TIMEOUT"
+      },
+      "duration_ms": 256.418,
+      "configured_timeout_ms": 250,
+      "passed": true
+    }
+  ],
+  "all_passed": true
+}

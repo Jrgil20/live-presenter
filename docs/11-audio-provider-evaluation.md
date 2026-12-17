@@ -195,6 +195,19 @@ Evidence generated from `runWavReplay` reports (D-07). Unmeasured metrics stay `
 
 Mandatory provider-quality rows (WER, precision/recall, false positives, cost/hour) remain `Pending` because there are no master recordings, labels or real provider runs. Local latency values above come from the simulated provider and local clock; they are not vendor measurements and must not be compared with vendor claims.
 
+### Real WAV takes: preflight and local simulated replay (2026-12-16)
+
+The maintainer recorded four local Spanish takes in the git-ignored `scratch/` directory (never committed). Each was validated with `preflightWavBuffer` before any replay; clipping warnings were reported and explicitly accepted with `--allow-warnings`:
+
+| Take | Duration | Avg RMS | Peak RMS | Clipped samples | Warning |
+| --- | --- | --- | --- | --- | --- |
+| `take1.wav` | 36,478.3 ms | 0.1325 | 0.4172 | 34 / 583,653 | clipping (accepted) |
+| `take2.wav` | 75,518.3 ms | 0.1365 | 0.5902 | 106 / 1,208,293 | clipping (accepted) |
+| `take3.wav` | 52,862.3 ms | 0.1565 | 0.5355 | 216 / 845,797 | clipping (accepted) |
+| `take3-qa.wav` | 26,878.3 ms | 0.1365 | 0.5290 | 45 / 430,053 | clipping (accepted) |
+
+Evidence: `apps/lane-b/evidence/2026-12-16-real-wav-preflight.json`. Local simulated replays at `1.0×` over those real WAVs (still `SimulatedAsrProvider`, not cloud ASR) completed with 3,299 presenter chunks / 164,858.9 ms audio and 538 `mic_qa` chunks / 26,878.3 ms audio; frames: presenter partials=12 finals=9 segments=9 retractions=0, lexical preloads=3 undos=3 holds=15; `mic_qa` finals=2 segments=2, qaPreloads=1 qaOffInventory=1. Evidence JSON and generated `formatReplayEvidenceMarkdown` table: `apps/lane-b/evidence/2026-12-16-real-wav-local-simulated-presenter.json`, `...-qa.json`, `apps/lane-b/evidence/2026-12-16-real-wav-local-simulated-evidence.md`. Mandatory WER/precision/recall/false-positive/cost/fail-safe-provider rows remain `Pending`; these are local simulated counts, not AssemblyAI/Deepgram results.
+
 ### Local semantic router loopback probe (2026-12-16)
 
 No semantic router credentials (`ANTHROPIC_API_KEY`, `ROUTER_API_KEY`, `OPENAI_API_KEY`) and no `ROUTER_PROVIDER` were configured, and no local LLM model was available. Per maintainer instruction, validation stayed local:
@@ -247,6 +260,22 @@ Evidence: `apps/lane-b/evidence/2026-12-16-gemini-local-probe.json` (`generated_
 
 `GoogleCloudSttV2AsrProvider` implements the `AsrProvider` boundary with an injectable `GoogleSttV2StreamFactory` for a future server-side gRPC `StreamingRecognize` proxy (no native dependency added). Unit tests with a fake stream verify: `chirp_3` regional config (`projects/{project}/locations/{region}/recognizers/_`, `{region}-speech.googleapis.com`), `languageHint` mapping (`auto` → `["auto"]`, `es` → `["es-ES"]`, `en` → `["en-US"]`), `glossary_bias` → adaptation phrases, `domain_context` propagation, audio request splitting below the documented 25 KB limit, partial/final `segment_id` reconciliation, degraded status on stream/factory errors and stop cleanup. Real gRPC proxy/client, Google Cloud project credentials and recordings benchmark remain **Pending**; no cost/latency numbers are claimed.
 
+### External agy CLI simulation probe (2026-12-16, goal closure evidence)
+
+Per maintainer instruction to close the hobby maintenance goal with `agy` as an external simulated provider, a bounded probe delegated the semantic decisions to the **Antigravity CLI (`agy`)**, model `gemini-4-hydrogen-medium`, through a temporary local loopback HTTP bridge. **Delegation used the personal Google login** (`AGY_ALLOW_OAUTH=1`; `GEMINI_API_KEY` not set), with the wrapper warning that Antigravity terms may be affected; no real AssemblyAI, Deepgram, Anthropic, OpenAI or Gemini API-key endpoint was called. The bridge was a temporary git-ignored script invoking `agy-run.sh`; `RouterEngine` / `CloudSemanticRouterProvider` / `OpenAiCompatibleJsonTransport` exercised real `fetch` to the local bridge.
+
+Evidence: `apps/lane-b/evidence/2026-12-16-agy-external-router-probe.json` (`generated_at` `2026-12-17T01:40:42.740Z`; local bridge endpoint `http://127.0.0.1:37771/v1`). Clean process env `createCloudRouterProviderFromEnv` was `undefined`; with local loopback config (`ROUTER_PROVIDER=openai-compatible`, placeholder local key, model label `agy-gemini-4-hydrogen-medium`) it was defined. The probe engine used a 30,000 ms timeout to capture CLI responses; the production default is 2,500 ms and cold `agy` CLI calls measured ~5.9–7.0 s, so production defaults would fail-safe to `HOLD` on timeout.
+
+| Check | Input / condition | Observed result | Measured latency | Passed |
+| --- | --- | --- | --- | --- |
+| Paraphrase preload | `"revisemos las cifras de rendimiento y presupuesto de latencia"` | `PRELOAD` `GOTO_NODE` `node_metrics` confidence `0.9` (`source: semantic`) | 7,047.302 ms | yes |
+| Negation / trap | `"hoy no vamos a entrar en métricas de costos"` | `HOLD` semantic, reason `"Negated mention of cost metrics"` | 5,900.446 ms | yes |
+| Ambiguous phrase | `"tal vez veamos algo después"` | `HOLD` semantic, reason `"Deferred and tentative speech"` | 6,296.142 ms | yes |
+| Fail-safe on HTTP error | local bridge HTTP 500 | `HOLD` semantic `PROVIDER_ERROR` | 4.730 ms | yes |
+| Fail-safe on timeout | local bridge delayed response with 250 ms timeout | `HOLD` semantic `PROVIDER_TIMEOUT` | 256.418 ms | yes |
+
+`agy` CLI subprocess timings recorded separately: 7,016.495 ms / 5,896.193 ms / 6,291.517 ms for the three utterances. **Caveat:** this is an external CLI simulation over personal login, not a direct cloud API-key validation and not an ASR benchmark; `D-07` remains **Proposed** and WER/precision/false-positive/cost metrics remain `Pending`.
+
 ### Proposed decision for D-07 (pending benchmark)
 
 Evaluate **AssemblyAI `assemblyai-stt-3-7-realtime`** and **AssemblyAI `assemblyai-stt-3-7-realtime-agent`** against **Deepgram `nova-3` (`language=multi`)** on the same three bilingual recordings, with the local **`faster-whisper`** adapter kept optional/offline-only. Google Cloud STT V2 `chirp_3` is now tracked as an explicit documented candidate/adapter alternative pending a gRPC proxy and benchmark; `D-07` remains **Proposed** and requires human confirmation. Score in this order: zero false positives on trap utterances, glossary/code-switch WER, partial→final stability, then measured p95 latency and cost. Route provider errors/timeouts to safe `HOLD` with manual controls active. Keep partials available for private preloading (`R-RT-01`), never as direct public commits; require final stability + polarity filter + Accept-to-Advance (`R-RT-06`, `R-RT-09`).
@@ -257,3 +286,7 @@ Evaluate **AssemblyAI `assemblyai-stt-3-7-realtime`** and **AssemblyAI `assembly
 2. Validate live browser `getUserMedia` + Web Audio capture on physical presenter/Q&A microphones against `pnpm --filter @live-presenter/lane-b proxy`, and exercise live cloud `RouterProvider` calls with env keys (`ANTHROPIC_API_KEY`, `ROUTER_API_KEY`/`OPENAI_API_KEY`, or explicit Gemini `ROUTER_PROVIDER=gemini` + `GEMINI_API_KEY`/`GOOGLE_API_KEY`). Local loopback env/transport/fail-safe probes recorded 2026-12-16 for `openai-compatible` and `gemini`; real provider validation still pending.
 3. Connect an external local `faster-whisper` GPU worker behind `WhisperWindowTranscriber` if offline venue support is prioritized, and measure real latency before claiming benchmarks.
 4. End-to-end WebSocket integration and interruption rehearsal with Lane A once `apps/lane-a` is scaffolded (keeping shared contract `0.2.0` unchanged unless jointly extended under `D3`).
+
+## Goal closure note (2026-12-16)
+
+Maintainer directed closing this hobby maintenance goal with local/`agy`-simulated external evidence instead of waiting for real cloud API keys. The repository now contains real-WAV preflight/local simulated replay evidence, local `openai-compatible`/`gemini` loopback probes, and the `agy` external CLI simulation probe above. Real AssemblyAI/Deepgram/Google Cloud STT V2 benchmarks and direct API-key semantic validation remain **Pending** future work; no WER, cost or provider latency claims are invented, and `D-07` remains **Proposed** for human/provider confirmation.

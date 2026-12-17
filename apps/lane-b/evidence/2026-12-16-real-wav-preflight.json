@@ -1,0 +1,74 @@
+[
+  {
+    "take": "../../scratch/take1.wav",
+    "preflight": {
+      "durationMs": 36478.3125,
+      "sampleCount": 583653,
+      "sampleRate": 16000,
+      "channels": 1,
+      "averageRms": 0.13253143472996032,
+      "peakRms": 0.417201057878861,
+      "peakAmplitude": 1,
+      "clippedSampleCount": 34,
+      "silent": false,
+      "clipped": true,
+      "warnings": [
+        "Audio appears clipped (34 of 583653 samples at PCM16 full scale); reduce input gain before spending ASR credits."
+      ]
+    }
+  },
+  {
+    "take": "../../scratch/take2.wav",
+    "preflight": {
+      "durationMs": 75518.3125,
+      "sampleCount": 1208293,
+      "sampleRate": 16000,
+      "channels": 1,
+      "averageRms": 0.1364543793324442,
+      "peakRms": 0.5902216017220108,
+      "peakAmplitude": 1,
+      "clippedSampleCount": 106,
+      "silent": false,
+      "clipped": true,
+      "warnings": [
+        "Audio appears clipped (106 of 1208293 samples at PCM16 full scale); reduce input gain before spending ASR credits."
+      ]
+    }
+  },
+  {
+    "take": "../../scratch/take3.wav",
+    "preflight": {
+      "durationMs": 52862.3125,
+      "sampleCount": 845797,
+      "sampleRate": 16000,
+      "channels": 1,
+      "averageRms": 0.1564723586814333,
+      "peakRms": 0.5355137937759388,
+      "peakAmplitude": 1,
+      "clippedSampleCount": 216,
+      "silent": false,
+      "clipped": true,
+      "warnings": [
+        "Audio appears clipped (216 of 845797 samples at PCM16 full scale); reduce input gain before spending ASR credits."
+      ]
+    }
+  },
+  {
+    "take": "../../scratch/take3-qa.wav",
+    "preflight": {
+      "durationMs": 26878.3125,
+      "sampleCount": 430053,
+      "sampleRate": 16000,
+      "channels": 1,
+      "averageRms": 0.1365162686688226,
+      "peakRms": 0.5290358421407412,
+      "peakAmplitude": 1,
+      "clippedSampleCount": 45,
+      "silent": false,
+      "clipped": true,
+      "warnings": [
+        "Audio appears clipped (45 of 430053 samples at PCM16 full scale); reduce input gain before spending ASR credits."
+      ]
+    }
+  }
+]

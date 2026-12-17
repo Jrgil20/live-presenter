@@ -1,0 +1,611 @@
+[
+  {
+    "take": "../../scratch/take1.wav",
+    "report": {
+      "role": "mic_presenter",
+      "providerLabel": "simulated",
+      "audioDurationMs": 36478.3125,
+      "chunksSent": 730,
+      "chunkDurationMs": 50,
+      "pacingMultiplier": 1,
+      "elapsedMs": 36582.912937,
+      "asrMetrics": {
+        "partialFrames": 4,
+        "finalFrames": 3,
+        "uniqueSegments": 3,
+        "retractedSegments": 0,
+        "latePartialsAfterFinal": 0,
+        "degradedEvents": 0,
+        "deliveryLatency": {
+          "count": 7,
+          "p50Ms": 0.027,
+          "p95Ms": 0.159,
+          "maxMs": 0.159
+        }
+      },
+      "lexicalMetrics": {
+        "evaluations": 7,
+        "preloads": 1,
+        "undos": 1,
+        "holds": 5,
+        "qaPreloads": 0,
+        "qaOffInventory": 0,
+        "processingLatency": {
+          "count": 7,
+          "p50Ms": 0.351,
+          "p95Ms": 1.353,
+          "maxMs": 1.353
+        }
+      },
+      "semanticMetrics": {
+        "evaluations": 0,
+        "preloads": 0,
+        "holds": 0,
+        "unknowns": 0,
+        "processingLatency": {
+          "count": 0,
+          "p50Ms": null,
+          "p95Ms": null,
+          "maxMs": null
+        }
+      },
+      "statusHistory": [
+        {
+          "atMs": 173.795118,
+          "audioOffsetMs": 0,
+          "status": {
+            "state": "listening"
+          }
+        },
+        {
+          "atMs": 36756.304773,
+          "audioOffsetMs": 36478.3125,
+          "status": {
+            "state": "stopped"
+          }
+        }
+      ],
+      "frames": [
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_001",
+            "text": "ahora en el pipeline",
+            "is_final": false,
+            "language": "es-en"
+          },
+          "receivedAtMs": 173.988164,
+          "audioOffsetMs": 50,
+          "sinceLastChunkSentMs": 0.15871500000000083,
+          "lexicalDurationMs": 1.253848000000005,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_001",
+            "text": "ahora en el pipeline con cold-start, veamos los números",
+            "is_final": false,
+            "language": "es-en"
+          },
+          "receivedAtMs": 227.519361,
+          "audioOffsetMs": 100,
+          "sinceLastChunkSentMs": 0.08256099999999833,
+          "lexicalDurationMs": 1.3525120000000186,
+          "lexicalResult": {
+            "kind": "PRELOAD",
+            "lane": "lexical",
+            "candidate": {
+              "action": "GOTO_NODE",
+              "target_id": "node_metrics",
+              "phrase": "veamos los números",
+              "source": "voice_trigger"
+            }
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_001",
+            "text": "ahora en el pipeline con cold-start, veamos los números",
+            "is_final": true,
+            "language": "es-en"
+          },
+          "receivedAtMs": 278.475137,
+          "audioOffsetMs": 150,
+          "sinceLastChunkSentMs": 0.04512500000004138,
+          "lexicalDurationMs": 0.3507930000000101,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "SEGMENT_ALREADY_TRIGGERED"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_002",
+            "text": "aún no veamos",
+            "is_final": false,
+            "language": "es"
+          },
+          "receivedAtMs": 329.238143,
+          "audioOffsetMs": 200,
+          "sinceLastChunkSentMs": 0.012185999999985597,
+          "lexicalDurationMs": 0.20734199999998282,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_002",
+            "text": "aún no veamos los números",
+            "is_final": true,
+            "language": "es"
+          },
+          "receivedAtMs": 379.715354,
+          "audioOffsetMs": 250,
+          "sinceLastChunkSentMs": 0.012013999999965108,
+          "lexicalDurationMs": 0.19671099999999342,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_003",
+            "text": "volver",
+            "is_final": false,
+            "language": "es"
+          },
+          "receivedAtMs": 430.283937,
+          "audioOffsetMs": 300,
+          "sinceLastChunkSentMs": 0.011182999999959975,
+          "lexicalDurationMs": 0.12403399999999465,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_003",
+            "text": "volver atrás",
+            "is_final": true,
+            "language": "es"
+          },
+          "receivedAtMs": 480.99786,
+          "audioOffsetMs": 350,
+          "sinceLastChunkSentMs": 0.026657999999997628,
+          "lexicalDurationMs": 0.634036999999978,
+          "lexicalResult": {
+            "kind": "UNDO",
+            "lane": "lexical",
+            "phrase": "volver atrás",
+            "reverted_node_id": "node_intro"
+          }
+        }
+      ],
+      "semanticDecisions": []
+    }
+  },
+  {
+    "take": "../../scratch/take2.wav",
+    "report": {
+      "role": "mic_presenter",
+      "providerLabel": "simulated",
+      "audioDurationMs": 75518.3125,
+      "chunksSent": 1511,
+      "chunkDurationMs": 50,
+      "pacingMultiplier": 1,
+      "elapsedMs": 75864.986129,
+      "asrMetrics": {
+        "partialFrames": 4,
+        "finalFrames": 3,
+        "uniqueSegments": 3,
+        "retractedSegments": 0,
+        "latePartialsAfterFinal": 0,
+        "degradedEvents": 0,
+        "deliveryLatency": {
+          "count": 7,
+          "p50Ms": 0.009,
+          "p95Ms": 0.025,
+          "maxMs": 0.025
+        }
+      },
+      "lexicalMetrics": {
+        "evaluations": 7,
+        "preloads": 1,
+        "undos": 1,
+        "holds": 5,
+        "qaPreloads": 0,
+        "qaOffInventory": 0,
+        "processingLatency": {
+          "count": 7,
+          "p50Ms": 0.119,
+          "p95Ms": 0.169,
+          "maxMs": 0.169
+        }
+      },
+      "semanticMetrics": {
+        "evaluations": 0,
+        "preloads": 0,
+        "holds": 0,
+        "unknowns": 0,
+        "processingLatency": {
+          "count": 0,
+          "p50Ms": null,
+          "p95Ms": null,
+          "maxMs": null
+        }
+      },
+      "statusHistory": [
+        {
+          "atMs": 36759.904685,
+          "audioOffsetMs": 0,
+          "status": {
+            "state": "listening"
+          }
+        },
+        {
+          "atMs": 112624.798061,
+          "audioOffsetMs": 75518.3125,
+          "status": {
+            "state": "stopped"
+          }
+        }
+      ],
+      "frames": [
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_001",
+            "text": "ahora en el pipeline",
+            "is_final": false,
+            "language": "es-en"
+          },
+          "receivedAtMs": 36759.935168,
+          "audioOffsetMs": 50,
+          "sinceLastChunkSentMs": 0.015722000003734138,
+          "lexicalDurationMs": 0.16033099999913247,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_001",
+            "text": "ahora en el pipeline con cold-start, veamos los números",
+            "is_final": false,
+            "language": "es-en"
+          },
+          "receivedAtMs": 36810.343934,
+          "audioOffsetMs": 100,
+          "sinceLastChunkSentMs": 0.009154999999736901,
+          "lexicalDurationMs": 0.14548199999990175,
+          "lexicalResult": {
+            "kind": "PRELOAD",
+            "lane": "lexical",
+            "candidate": {
+              "action": "GOTO_NODE",
+              "target_id": "node_metrics",
+              "phrase": "veamos los números",
+              "source": "voice_trigger"
+            }
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_001",
+            "text": "ahora en el pipeline con cold-start, veamos los números",
+            "is_final": true,
+            "language": "es-en"
+          },
+          "receivedAtMs": 36860.775924,
+          "audioOffsetMs": 150,
+          "sinceLastChunkSentMs": 0.02481600000464823,
+          "lexicalDurationMs": 0.16864799999893876,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "SEGMENT_ALREADY_TRIGGERED"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_002",
+            "text": "aún no veamos",
+            "is_final": false,
+            "language": "es"
+          },
+          "receivedAtMs": 36911.216963,
+          "audioOffsetMs": 200,
+          "sinceLastChunkSentMs": 0.0062899999975343235,
+          "lexicalDurationMs": 0.10240100000373786,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_002",
+            "text": "aún no veamos los números",
+            "is_final": true,
+            "language": "es"
+          },
+          "receivedAtMs": 36961.532003,
+          "audioOffsetMs": 250,
+          "sinceLastChunkSentMs": 0.008920000000216532,
+          "lexicalDurationMs": 0.1060250000009546,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_003",
+            "text": "volver",
+            "is_final": false,
+            "language": "es"
+          },
+          "receivedAtMs": 37011.839565,
+          "audioOffsetMs": 300,
+          "sinceLastChunkSentMs": 0.00589600000239443,
+          "lexicalDurationMs": 0.10404500000004191,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_003",
+            "text": "volver atrás",
+            "is_final": true,
+            "language": "es"
+          },
+          "receivedAtMs": 37062.115587,
+          "audioOffsetMs": 350,
+          "sinceLastChunkSentMs": 0.006433000002289191,
+          "lexicalDurationMs": 0.11854299999686191,
+          "lexicalResult": {
+            "kind": "UNDO",
+            "lane": "lexical",
+            "phrase": "volver atrás",
+            "reverted_node_id": "node_intro"
+          }
+        }
+      ],
+      "semanticDecisions": []
+    }
+  },
+  {
+    "take": "../../scratch/take3.wav",
+    "report": {
+      "role": "mic_presenter",
+      "providerLabel": "simulated",
+      "audioDurationMs": 52862.3125,
+      "chunksSent": 1058,
+      "chunkDurationMs": 50,
+      "pacingMultiplier": 1,
+      "elapsedMs": 53061.55377099999,
+      "asrMetrics": {
+        "partialFrames": 4,
+        "finalFrames": 3,
+        "uniqueSegments": 3,
+        "retractedSegments": 0,
+        "latePartialsAfterFinal": 0,
+        "degradedEvents": 0,
+        "deliveryLatency": {
+          "count": 7,
+          "p50Ms": 0.008,
+          "p95Ms": 0.014,
+          "maxMs": 0.014
+        }
+      },
+      "lexicalMetrics": {
+        "evaluations": 7,
+        "preloads": 1,
+        "undos": 1,
+        "holds": 5,
+        "qaPreloads": 0,
+        "qaOffInventory": 0,
+        "processingLatency": {
+          "count": 7,
+          "p50Ms": 0.106,
+          "p95Ms": 0.186,
+          "maxMs": 0.186
+        }
+      },
+      "semanticMetrics": {
+        "evaluations": 0,
+        "preloads": 0,
+        "holds": 0,
+        "unknowns": 0,
+        "processingLatency": {
+          "count": 0,
+          "p50Ms": null,
+          "p95Ms": null,
+          "maxMs": null
+        }
+      },
+      "statusHistory": [
+        {
+          "atMs": 112630.745419,
+          "audioOffsetMs": 0,
+          "status": {
+            "state": "listening"
+          }
+        },
+        {
+          "atMs": 165692.228133,
+          "audioOffsetMs": 52862.3125,
+          "status": {
+            "state": "stopped"
+          }
+        }
+      ],
+      "frames": [
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_001",
+            "text": "ahora en el pipeline",
+            "is_final": false,
+            "language": "es-en"
+          },
+          "receivedAtMs": 112630.758409,
+          "audioOffsetMs": 50,
+          "sinceLastChunkSentMs": 0.003057000008993782,
+          "lexicalDurationMs": 0.0970169999927748,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_001",
+            "text": "ahora en el pipeline con cold-start, veamos los números",
+            "is_final": false,
+            "language": "es-en"
+          },
+          "receivedAtMs": 112681.066181,
+          "audioOffsetMs": 100,
+          "sinceLastChunkSentMs": 0.009613000001991168,
+          "lexicalDurationMs": 0.10597799999231938,
+          "lexicalResult": {
+            "kind": "PRELOAD",
+            "lane": "lexical",
+            "candidate": {
+              "action": "GOTO_NODE",
+              "target_id": "node_metrics",
+              "phrase": "veamos los números",
+              "source": "voice_trigger"
+            }
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_001",
+            "text": "ahora en el pipeline con cold-start, veamos los números",
+            "is_final": true,
+            "language": "es-en"
+          },
+          "receivedAtMs": 112731.460189,
+          "audioOffsetMs": 150,
+          "sinceLastChunkSentMs": 0.014165000000502914,
+          "lexicalDurationMs": 0.1858339999889722,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "SEGMENT_ALREADY_TRIGGERED"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_002",
+            "text": "aún no veamos",
+            "is_final": false,
+            "language": "es"
+          },
+          "receivedAtMs": 112781.926944,
+          "audioOffsetMs": 200,
+          "sinceLastChunkSentMs": 0.005460000000311993,
+          "lexicalDurationMs": 0.09894100000383332,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_002",
+            "text": "aún no veamos los números",
+            "is_final": true,
+            "language": "es"
+          },
+          "receivedAtMs": 112832.231848,
+          "audioOffsetMs": 250,
+          "sinceLastChunkSentMs": 0.007679999995161779,
+          "lexicalDurationMs": 0.13081899999815505,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_003",
+            "text": "volver",
+            "is_final": false,
+            "language": "es"
+          },
+          "receivedAtMs": 112882.565052,
+          "audioOffsetMs": 300,
+          "sinceLastChunkSentMs": 0.009848000001511537,
+          "lexicalDurationMs": 0.12825000000884756,
+          "lexicalResult": {
+            "kind": "HOLD",
+            "lane": "lexical",
+            "reason": "NO_MATCH"
+          }
+        },
+        {
+          "frame": {
+            "type": "TRANSCRIPT_UPDATE",
+            "segment_id": "seg_003",
+            "text": "volver atrás",
+            "is_final": true,
+            "language": "es"
+          },
+          "receivedAtMs": 112932.849396,
+          "audioOffsetMs": 350,
+          "sinceLastChunkSentMs": 0.0055090000096242875,
+          "lexicalDurationMs": 0.07598600001074374,
+          "lexicalResult": {
+            "kind": "UNDO",
+            "lane": "lexical",
+            "phrase": "volver atrás",
+            "reverted_node_id": "node_intro"
+          }
+        }
+      ],
+      "semanticDecisions": []
+    }
+  }
+]
