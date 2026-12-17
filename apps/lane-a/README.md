@@ -21,4 +21,6 @@ pnpm --filter @live-presenter/lane-a dev
 | `Z`, `Backspace` | Undo |
 | `P` | Pin |
 
+"Plantillas" in the HUD changes the look of the stage. The choice is remembered in that browser.
+
 The "Ensayo" buttons play simulated voice events. To use a real Lane B, set `VITE_LANE_B_URL` to its WebSocket address.
