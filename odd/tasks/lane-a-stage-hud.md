@@ -138,4 +138,4 @@ Each behaviour starts with a failing test. Handoff includes the failing and pass
 - [x] Browser: the 15 templates show the four topics and two cards at 1920 x 1080 without clipping or console errors.
 - [x] Browser: changing the template, reloading either window, interrupting a flight and losing WebGL keep the confirmed view.
 
-Checked on 2026-12-16 in Chrome on one laptop, with both windows on the same screen. In four templates a 1 to 4 jump took about 1.0 s and the longest frame was 18 ms. Still to check: two physical displays, the target projector, a screen reader, and a real Lane B connection.
+Checked on 2026-12-16 in Chrome on one laptop, with both windows on the same screen. In four templates a 1 to 4 jump took about 1.0 s and the longest frame was 18 ms. Still to check: two physical displays, the target projector, a screen reader, and a real Lane B connection. Automated protocol coverage for the Lane B connection (`/ws/session` state sync, `/trace` order, `HOLD`, undo blacklist) is now in `apps/lane-b` `verify-i1`; a real browser/display Lane B rehearsal remains pending.

@@ -17,7 +17,7 @@ TypeScript strict, `pnpm` only, zero runtime npm dependencies. Shared contract
 | `router/` | Lexical lane, labeled corpus, `RouterProvider` port, cloud JSON transports, router engine, Q&A router and utterance arbitrator. |
 | `state/` | `ActiveStateSyncTracker` for monotonically versioned Lane A snapshots. |
 | `trace/` | Chronological `TransitionTrace` for executed transitions (`R-SC-06`). |
-| `harness/` | Paced WAV replay runner and `replay` CLI (`D-07`). |
+| `harness/` | Paced WAV replay runner, `replay` CLI (`D-07`) and deterministic loopback I1 protocol harness (`verify-i1`). |
 | `server/` | Zero-dependency RFC 6455 framing, Node ASR socket factory and localhost HTTP + WebSocket server. |
 | `index.ts` | Public barrel exports for the package. |
 
@@ -29,6 +29,7 @@ TypeScript strict, `pnpm` only, zero runtime npm dependencies. Shared contract
 | `test` | `pnpm --filter @live-presenter/lane-b test` | Deterministic `node:test` suite via `tsx`. |
 | `replay` | `pnpm --filter @live-presenter/lane-b replay -- --smoke --format console` | Offline bilingual WAV replay harness (`run-replay-cli.ts`). Preflights every WAV before reading credentials (`--preflight-only` validates without replay; `--allow-warnings` requires explicit confirmation after silent/clipping warnings); `--markdown-out <path>` writes the D-07 evidence table. |
 | `router-probe` | `pnpm --filter @live-presenter/lane-b router-probe -- --out evidence/<file>.json` | Bounded local `127.0.0.1` scripted OpenAI-compatible fixture probe through `createCloudRouterProviderFromEnv(process.env)`, `CloudSemanticRouterProvider` and `RouterEngine`; verifies fixed decisions and `HOLD` fail-safe on local error/timeout. `--provider gemini` exercises the explicit `ROUTER_PROVIDER=gemini` + `GEMINI_API_KEY` branch locally. Local contract/transport probe, not a real model benchmark. |
+| `verify-i1` | `pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/2026-12-16-i1-automated-verification.json` | Deterministic local loopback I1 protocol harness: HUD `ACTIVE_STATE_SYNC` state tracking, `/trace` execution order, `HOLD` producing no candidate/trace entry, immediate undo during cooldown and 8–10 s node blacklist. Evidence in [`evidence/2026-12-16-i1-automated-verification.json`](./evidence/2026-12-16-i1-automated-verification.json); browser/display and human I3 sign-off remain manual. |
 | `proxy` | `pnpm --filter @live-presenter/lane-b proxy` | Start the localhost Lane B server (`run-lane-b-server.ts`). |
 
 Root contract validation remains `python3 scripts/check_contracts.py`.

@@ -94,7 +94,7 @@ Jean owns A1–A5. Jesús owns B1–B6. Jean can simulate from the [event sequen
 
 | Task | Owner | Needs | Completion check |
 | --- | --- | --- | --- |
-| [ ] I1 · Connect both lanes | Both | A3, A4, B5, B6 | Execute a live 1 → 4 → 2 jump. Compare the private candidate, confirmed public view and trace. Verify that HOLD changes nothing. |
+| [ ] I1 · Connect both lanes | Both | A3, A4, B5, B6 | Execute a live 1 → 4 → 2 jump. Compare the private candidate, confirmed public view and trace. Verify that HOLD changes nothing. (Deterministic local loopback protocol harness now covers HUD state sync, `/trace` order, `HOLD` abstention and undo/blacklist with evidence [`2026-12-16-i1-automated-verification.json`](../apps/lane-b/evidence/2026-12-16-i1-automated-verification.json); browser live 1 → 4 → 2 rehearsal remains pending.) |
 | [ ] I2 · Rehearse an interruption | Jean presents, Jesús observes | I1, A5, S3 | Pause at `node_arch` / `step_arch_code`, show `qa_latency`, dismiss it and resume at the same step. Try an unsupported question. Repeat with ASR disconnected and keyboard controls. |
 | [ ] I3 · Record results | Both | I2 | Use the [pilot criteria](./09-competitive-review.md#one-afternoon-evaluation). Report misses, false suggestions, public errors, recovery and latency by lane. Attach results to the PR and check off only demonstrated items below. |
 

@@ -2,19 +2,21 @@
 
 **Date:** 2026-12-16
 
-Contracts `0.2.0` and both lane slices are implemented. The **minimal viable MVP** scope is defined: Lane A provides the stage/HUD with 15 templates, keyboard controls and simulated voice events; Lane B provides audio/ASR/router/whitelist plus `/ws/session`, `/ws/asr-proxy`, `/health` and `/trace`; the HUD forwards executed transitions to Lane B's `/trace`. End-to-end live-voice rehearsal and the remaining open contract points are still pending.
+Contracts `0.2.0` and both lane slices are implemented. The **minimal viable MVP** scope is defined: Lane A provides the stage/HUD with 15 templates, keyboard controls and simulated voice events; Lane B provides audio/ASR/router plus `/ws/session`, `/ws/asr-proxy`, `/health` and `/trace`; the HUD forwards executed transitions to Lane B's `/trace`. A deterministic local loopback harness now verifies HUD state sync, `/trace` order, `HOLD` abstention and undo/blacklist behavior (`apps/lane-b/evidence/2026-12-16-i1-automated-verification.json`). Browser/human rehearsal and the remaining open contract decisions are still pending.
 
 ## Done
 
 - Agent guide (`AGENTS.md`) with symlinked tool entry points.
 - Rules split by concern with stable `R-*` IDs (`rules/`).
 - Structured docs (`docs/01`–`11`) and Proposed ADRs (`docs/adr/`).
-- Working JSON Schemas `0.2.0` for manifest and WebSocket events (`schemas/`) plus `scripts/check_contracts.py` (194 checks).
+- Working JSON Schemas `0.2.0` for manifest and WebSocket events (`schemas/`) plus `scripts/check_contracts.py` (204 checks).
 - Joint decisions `D-01`–`D-06` in `docs/10-ai-usage.md`; proposed `D-07` and provider evaluation protocol in `docs/11-audio-provider-evaluation.md`.
 - Shared contracts package `@live-presenter/contracts` (`packages/contracts/`): `WsEvent`, manifest types and `createWhitelist`; Lane A and Lane B import it directly with wire behavior `0.2.0` unchanged.
-- Lane A (`apps/lane-a/`, 288 Vitest tests, build OK): stage + private HUD, 15 templates with WebGL objects and flat fallback, keyboard controls (`1..4`, `Q1..Q3`, `Z`/`Backspace`, `P`, arrows, Enter/Esc), Accept-to-Advance and guided 400 ms countdown, `BroadcastChannel` sync with reload recovery, approval gate hashing manifest/assets, whitelist/session guards, and executed-transition forwarding to Lane B `/trace`.
-- Lane B (`apps/lane-b/`, 86 `node:test` tests): audio capture abstractions, Web Audio/MediaStream bridge with mandatory echo/noise constraints, VAD/segmenter, PCM16 WAV codec/preflight/replay harness, `AsrProvider` adapters (simulated, AssemblyAI, Deepgram, Google Cloud STT V2 boundary, optional local Whisper port), router stability (`RouterEngine`, lexical/semantic, arbitrator, trace), cloud/Gemini env routes, server-side `/ws/asr-proxy` + `/ws/session` + `/health` + `/trace`, and local evidence under `apps/lane-b/evidence/`.
+- Lane A (`apps/lane-a/`, 293 Vitest tests, build OK): stage + private HUD, 15 templates with WebGL objects and flat fallback, keyboard controls (`1..4`, `Q1..Q3`, `Z`/`Backspace`, `P`, arrows, Enter/Esc), Accept-to-Advance and guided 400 ms countdown, `BroadcastChannel` sync with reload recovery, approval gate hashing manifest/assets, whitelist/session guards, hardened inbound frame validation (`Object.hasOwn`) and template selection, and executed-transition forwarding to Lane B `/trace`.
+- Lane B (`apps/lane-b/`, 87 `node:test` tests): audio capture abstractions, Web Audio/MediaStream bridge with mandatory echo/noise constraints, VAD/segmenter, PCM16 WAV codec/preflight/replay harness, `AsrProvider` adapters (simulated, AssemblyAI, Deepgram, Google Cloud STT V2 boundary, optional local Whisper port), router stability (`RouterEngine`, lexical/semantic, arbitrator, trace), cloud/Gemini env routes, server-side `/ws/asr-proxy` + `/ws/session` + `/health` + `/trace`, automated I1 loopback protocol harness, and local evidence under `apps/lane-b/evidence/`.
+- Shared contracts (`packages/contracts/`, 2 `node:test` tests): `@live-presenter/contracts` with `WsEvent`/manifest types and `createWhitelist`.
 - Reference manifest with 4 nodes + 3 Q&A cards and an event sequence example (`examples/`), with the four demo images in `apps/lane-a/public/assets/`.
+- Automated I1 loopback evidence (`apps/lane-b/evidence/2026-12-16-i1-automated-verification.json`): HUD state sync, `/trace` order, `HOLD` with no public candidate/trace entry, immediate undo during cooldown and 8–10 s node blacklist. Browser live 1→4→2 rehearsal and human I3 pilot sign-off remain pending.
 - Minimal-MVP evidence: local WAV preflight/simulated replay, local loopback semantic probes and `agy` external CLI simulation; real provider benchmarks and Google live integrations are post-MVP.
 
 ## Next step (minimal viable MVP)

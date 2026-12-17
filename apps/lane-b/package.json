@@ -8,6 +8,7 @@
     "test": "node --import tsx --test test/*.test.ts",
     "replay": "node --import tsx src/harness/run-replay-cli.ts",
     "router-probe": "node --import tsx src/harness/run-router-probe.ts",
+    "verify-i1": "node --import tsx src/harness/run-i1-verification.ts",
     "proxy": "node --import tsx src/server/run-lane-b-server.ts"
   },
   "dependencies": {

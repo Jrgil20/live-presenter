@@ -6,7 +6,7 @@ Real-time AI presentation copilot that turns a speaker's voice into a non-linear
 
 ## Status
 
-**Both lane slices implemented, minimal-MVP integration in progress (2026-12-16).** Contract schemas remain working version `0.2.0`. Lane A (`apps/lane-a/`, 288 tests, build OK) includes the stage, private HUD, 15 templates and keyboard/simulated-voice flow; Lane B (`apps/lane-b/`, 86 tests) includes audio/ASR/router/whitelist plus the WebSocket server, replay harness and local provider evidence. The HUD forwards executed transitions to Lane B's `/trace`; remaining minimal-MVP work is contract/integration rehearsal (`I1`–`I3`) and target-display/content approval. Real cloud provider benchmarks, real-key semantic validation and Google STT/Gemini live integrations are post-MVP. See [`STATUS.md`](./STATUS.md), [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) and [`docs/11-audio-provider-evaluation.md`](./docs/11-audio-provider-evaluation.md).
+**Both lane slices implemented, minimal-MVP integration in progress (2026-12-16).** Contract schemas remain working version `0.2.0`; shared types and `createWhitelist` live in `@live-presenter/contracts` (`packages/contracts/`). Lane A (`apps/lane-a/`, 293 tests, build OK) includes the stage, private HUD, 15 templates and keyboard/simulated-voice flow; Lane B (`apps/lane-b/`, 87 tests) includes audio/ASR/router plus the WebSocket server, replay harness and local provider evidence. The HUD forwards executed transitions to Lane B's `/trace`, and a deterministic local loopback harness records I1 state-sync, `/trace` order, `HOLD` and undo/blacklist checks. Remaining minimal-MVP work is the browser/human integration rehearsal (`I1`–`I3`), contract decisions and target-display/content approval. Real cloud provider benchmarks, real-key semantic validation and Google STT/Gemini live integrations are post-MVP. See [`STATUS.md`](./STATUS.md), [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) and [`docs/11-audio-provider-evaluation.md`](./docs/11-audio-provider-evaluation.md).
 
 ## Authors & collaborators
 
@@ -63,6 +63,7 @@ It validates every JSON Schema, cross-checks `examples/manifest.example.json` (u
 | `pnpm --filter @live-presenter/lane-b replay -- --smoke --format console` | Offline bilingual WAV replay smoke (`run-replay-cli.ts`) |
 | `pnpm --filter @live-presenter/lane-b proxy` | Start localhost Lane B server (`/ws/session`, `/ws/asr-proxy`, `/health`, `/trace`) |
 | `pnpm --filter @live-presenter/lane-b router-probe -- --out evidence/<file>.json` | Bounded local loopback semantic router probe (local contract/fail-safe evidence) |
+| `pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/<file>.json` | Deterministic loopback I1 protocol harness (HUD state sync, `/trace` order, `HOLD`, undo blacklist) |
 
 ## Structure
 

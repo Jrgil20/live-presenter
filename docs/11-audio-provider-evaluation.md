@@ -293,7 +293,7 @@ Per maintainer clarification (2026-12-16), the **minimal viable MVP** does not r
 
 The MVP still needs the end-to-end product integration, independent of paid provider evaluation:
 
-- Connect Lane B (`/ws/session`, `/trace`) with Lane A stage/HUD, resolve the open integration contract points in [`odd/tasks/lane-a-stage-hud.md`](../odd/tasks/lane-a-stage-hud.md#open-with-jesús), and run interruption rehearsal (I1–I3).
+- Connect Lane B (`/ws/session`, `/trace`) with Lane A stage/HUD, resolve the open integration contract points in [`odd/tasks/lane-a-stage-hud.md`](../odd/tasks/lane-a-stage-hud.md#open-with-jesús), and run interruption rehearsal (I1–I3). A deterministic loopback harness records the protocol-level I1 checks (state sync, `/trace` order, `HOLD`, undo blacklist) in [`2026-12-16-i1-automated-verification.json`](../apps/lane-b/evidence/2026-12-16-i1-automated-verification.json); browser/display rehearsal and human I3 sign-off remain pending.
 - Validate physical microphone capture/PTT only if the MVP demo includes live voice; otherwise keyboard + simulated voice events are the minimal demo path. Cloud ASR keys are not required for the MVP.
 - Approve demo content jointly (S3), verify legibility on the target projector/display (A5), and record pilot results (I3).
 
