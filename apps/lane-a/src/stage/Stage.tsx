@@ -1,23 +1,27 @@
-import { motion, useReducedMotion, useTransform, type MotionValue } from "framer-motion";
-import { useEffect, useState } from "react";
-import type { Manifest, ManifestNode, QaCard } from "../contracts";
-import { QaCardContent, StepContent } from "../inventory/content";
+import { motion, useAnimationFrame, useReducedMotion, useTransform, type MotionValue } from "framer-motion";
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { Manifest, QaCard } from "../contracts";
+import { QaCardContent } from "../inventory/content";
+import type { Template } from "../templates";
+import { FONTS } from "../templates/fonts";
 import type { ConfirmedView } from "../types";
-import { cameraTarget, EDGE_HEIGHT, edgeGeometry, edgeTransform, panelPose, useCamera } from "./camera";
+import { CAMERA_DISTANCE, FlightCamera, PX, stationPositions, type Point } from "./flight";
+import { Slide, type Reveal } from "./Slide";
 import "./stage.css";
+
+const World = lazy(() => import("./World"));
 
 export interface StageProps {
   manifest: Manifest;
   view: ConfirmedView;
+  template: Template;
   /** 0..1 voice level, kept out of React state. */
   pulse: MotionValue<number>;
 }
 
 const W = 1920;
 const H = 1080;
-const STAGGER = 0.075;
-const DIMMED = 0.22;
-const INACTIVE = 0.08;
+const NOTHING_SHOWN: Reveal = { shown: 0, from: 0, arriving: false };
 
 function useFitScale() {
   const read = () => Math.min(window.innerWidth / W, window.innerHeight / H);
@@ -30,62 +34,44 @@ function useFitScale() {
   return scale;
 }
 
-interface PanelProps {
-  node: ManifestNode;
-  active: boolean;
-  dimmed: boolean;
-  stepIndex: number;
-  reduced: boolean;
-  pulse: MotionValue<number>;
+/** Topics left behind keep their last state, so nothing changes on them while the camera flies away. */
+function useReveals({ nodeId, stepIndex }: ConfirmedView): Record<string, Reveal> {
+  const [state, setState] = useState({
+    nodeId,
+    stepIndex,
+    reveals: { [nodeId]: { shown: stepIndex + 1, from: 0, arriving: false } } as Record<string, Reveal>
+  });
+  if (state.nodeId === nodeId && state.stepIndex === stepIndex) return state.reveals;
+  const reveals = {
+    ...state.reveals,
+    [nodeId]: { shown: stepIndex + 1, from: state.reveals[nodeId]?.shown ?? 0, arriving: state.nodeId !== nodeId }
+  };
+  setState({ nodeId, stepIndex, reveals });
+  return reveals;
 }
 
-function Panel({ node, active, dimmed, stepIndex, reduced, pulse }: PanelProps) {
-  // `shown` counts revealed steps. Inactive panels keep their last state, so only the delta animates on arrival.
-  const [state, setState] = useState({ shown: active ? stepIndex + 1 : 0, from: 0, active, arriving: false });
-  if (active !== state.active || (active && state.shown !== stepIndex + 1)) {
-    setState({
-      shown: active ? stepIndex + 1 : state.shown,
-      from: state.shown,
-      active,
-      arriving: active && !state.active
-    });
+function hasWebGL(): boolean {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return gl !== null && gl !== undefined;
+  } catch {
+    return false;
   }
-  const ring = useTransform(pulse, [0, 1], [0, 0.3]);
-  const { x, y, z, rotateY } = panelPose(node.spatial);
-  const opacity = active ? (dimmed ? DIMMED : 1) : INACTIVE;
-  const hidden = active ? undefined : true;
+}
 
-  return (
-    <motion.section
-      className="stage-panel"
-      aria-label={node.title}
-      aria-hidden={hidden}
-      inert={!active}
-      style={{ x, y, z, rotateY }}
-      initial={false}
-      animate={{ opacity }}
-      transition={{ duration: reduced ? 0.15 : 0.2 }}
-    >
-      {node.steps.map((step, i) => {
-        const visible = i < state.shown;
-        const delay = reduced || i < state.from ? 0 : (i - state.from) * STAGGER;
-        return (
-          <motion.div
-            key={step.step_id}
-            aria-hidden={visible ? undefined : true}
-            // On arrival, steps left over from the last visit must not fade out in public.
-            style={{ visibility: !visible && state.arriving ? "hidden" : "visible" }}
-            initial={false}
-            animate={{ opacity: visible ? 1 : 0, y: visible || reduced ? 0 : 16 }}
-            transition={{ duration: reduced ? 0.15 : 0.2, delay }}
-          >
-            <StepContent step={step} />
-          </motion.div>
-        );
-      })}
-      {active && !reduced && <motion.div className="stage-pulse" data-pulse="" style={{ opacity: ring }} />}
-    </motion.section>
-  );
+/** A WebGL failure must never take the text down with it. */
+class WorldBoundary extends Component<{ children: ReactNode; onLoss: () => void }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override componentDidCatch() {
+    this.props.onLoss();
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 function Card({ card, shown, reduced }: { card: QaCard; shown: boolean; reduced: boolean }) {
@@ -96,7 +82,7 @@ function Card({ card, shown, reduced }: { card: QaCard; shown: boolean; reduced:
       aria-hidden={shown ? undefined : true}
       inert={!shown}
       initial={false}
-      animate={{ opacity: shown ? 1 : 0, y: shown || reduced ? 0 : 12 }}
+      animate={{ opacity: shown ? 1 : 0, y: shown || reduced ? 0 : 24 }}
       transition={{ duration: reduced ? 0.15 : shown ? 0.2 : 0.12 }}
     >
       <QaCardContent card={card} />
@@ -104,62 +90,102 @@ function Card({ card, shown, reduced }: { card: QaCard; shown: boolean; reduced:
   );
 }
 
-export function Stage({ manifest, view, pulse }: StageProps) {
+const worldTransform = (x: number, y: number, z: number) => `translate3d(${-x * PX}px, ${y * PX}px, ${(CAMERA_DISTANCE - z) * PX}px)`;
+
+export function Stage({ manifest, view, template, pulse }: StageProps) {
   const reduced = useReducedMotion() ?? false;
   const scale = useFitScale();
-  const active = manifest.nodes.find((n) => n.topic_id === view.nodeId) ?? manifest.nodes[0];
-  const camera = useCamera(active ? cameraTarget(active.spatial) : { x: 0, y: 0, z: 0, rotateY: 0 }, reduced);
-  const byId = new Map(manifest.nodes.map((n) => [n.topic_id, n]));
-  const edges = new Map<string, [ManifestNode, ManifestNode]>();
-  for (const n of manifest.nodes) {
-    for (const to of n.connected_to) {
-      const m = byId.get(to);
-      if (m) edges.set([n.topic_id, to].sort().join("|"), [n, m]);
-    }
-  }
-  const dimmed = view.qaId !== null;
+  const reveals = useReveals(view);
+  const [webgl, setWebgl] = useState<"loading" | "ready" | "off">(() => (hasWebGL() ? "loading" : "off"));
+  const onReady = useCallback(() => setWebgl("ready"), []);
+  const onLoss = useCallback(() => setWebgl("off"), []);
+
+  const positions = useMemo(() => stationPositions(manifest.nodes), [manifest]);
+  const activeId = positions.has(view.nodeId) ? view.nodeId : manifest.nodes[0]!.topic_id;
+  const active = manifest.nodes.find((n) => n.topic_id === activeId)!;
+  const at = positions.get(activeId) as Point;
+  const [flight] = useState(() => new FlightCamera(activeId, at));
+  // Rendered once. Later positions come from the animation loop, or React would cut to the new topic for one frame.
+  const [initialTransform] = useState(() => worldTransform(at.x, at.y, at.z + CAMERA_DISTANCE));
+  const world = useRef<HTMLDivElement>(null);
+  useEffect(() => flight.go(activeId, at), [flight, activeId, at]);
+  // The only clock: WebGL reads the same camera, so text and objects never drift apart.
+  useAnimationFrame((_, delta) => {
+    flight.tick(delta / 1000, reduced);
+    if (world.current) world.current.style.transform = worldTransform(flight.x.value, flight.y.value, flight.z.value);
+  });
+
+  const glow = useTransform(pulse, [0, 1], [0, 0.5]);
+  const flat = webgl !== "ready";
+  const display = FONTS[template.display];
+  const style = {
+    "--bg": template.bg,
+    "--background": template.background,
+    "--ink": template.ink,
+    "--muted": template.muted,
+    "--accent": template.accent,
+    "--panel": template.panel,
+    "--text": FONTS[template.font].family,
+    "--display": display.family,
+    "--display-style": display.style,
+    "--weight": template.weight,
+    transform: `translate(-50%, -50%) scale(${scale})`
+  } as CSSProperties;
+  const state = `${flat ? "flat" : ""} ${view.qaId ? "card-open" : ""} ${reduced ? "reduced" : ""}`;
 
   return (
-    <div className="stage-frame">
-      <div className="stage-canvas" style={{ transform: `translate(-50%, -50%) scale(${scale})` }}>
-        <motion.div className="stage-world" style={{ rotateY: camera.rotateY, transformStyle: "preserve-3d" }}>
-          <motion.div className="stage-world" style={{ x: camera.x, y: camera.y, z: camera.z, left: 0, top: 0 }}>
-            {[...edges.entries()].map(([key, [a, b]]) => {
-              const g = edgeGeometry(a.spatial, b.spatial);
+    <div className="stage-frame" style={{ background: template.bg }}>
+      <div
+        className={`stage-canvas ${template.id} layout-${template.composition} panel-${template.panelStyle} ${state}`}
+        data-template={template.id}
+        style={style}
+      >
+        <div className="backdrop" />
+        {webgl !== "off" && (
+          <div className="webgl" aria-hidden>
+            <WorldBoundary onLoss={onLoss}>
+              <Suspense fallback={null}>
+                <World
+                  nodes={manifest.nodes}
+                  positions={positions}
+                  reveals={reveals}
+                  activeId={activeId}
+                  template={template}
+                  flight={flight}
+                  reduced={reduced}
+                  onReady={onReady}
+                  onLoss={onLoss}
+                />
+              </Suspense>
+            </WorldBoundary>
+          </div>
+        )}
+        <div className="text-layer">
+          <div className="stage-world" ref={world} style={{ transform: initialTransform }}>
+            {manifest.nodes.map((node) => {
+              const p = positions.get(node.topic_id) as Point;
+              const current = node.topic_id === activeId;
               return (
-                <motion.svg
-                  key={key}
-                  className="stage-edge"
-                  aria-hidden
-                  width={g.length}
-                  height={EDGE_HEIGHT}
-                  style={{ transform: edgeTransform(g) }}
-                  initial={false}
-                  animate={{ opacity: dimmed ? DIMMED : 1 }}
-                  transition={{ duration: reduced ? 0.15 : 0.2 }}
+                <section
+                  key={node.topic_id}
+                  className={`station ${current ? "active" : ""}`}
+                  aria-label={node.title}
+                  aria-hidden={current ? undefined : true}
+                  inert={!current}
+                  style={{ transform: `translate3d(${p.x * PX}px, ${-p.y * PX}px, ${p.z * PX}px)` }}
                 >
-                  <line x1={0} y1={EDGE_HEIGHT / 2} x2={g.length} y2={EDGE_HEIGHT / 2} />
-                </motion.svg>
+                  <Slide node={node} reveal={reveals[node.topic_id] ?? NOTHING_SHOWN} template={template} />
+                </section>
               );
             })}
-            {manifest.nodes.map((node) => (
-              <Panel
-                key={node.topic_id}
-                node={node}
-                active={node === active}
-                dimmed={dimmed}
-                stepIndex={view.stepIndex}
-                reduced={reduced}
-                pulse={pulse}
-              />
-            ))}
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
+        {!reduced && <motion.div className="stage-pulse" data-pulse="" style={{ opacity: glow }} />}
         {manifest.qa_bank.map((card) => (
           <Card key={card.qa_id} card={card} shown={card.qa_id === view.qaId} reduced={reduced} />
         ))}
         <div className="stage-sr" role="status" aria-live="polite">
-          {active?.title}
+          {active.title}
         </div>
       </div>
     </div>
