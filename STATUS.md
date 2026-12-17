@@ -24,3 +24,5 @@ Contracts `0.2.0` and both lane slices are implemented. The **minimal viable MVP
 - **Post-MVP (not MVP blockers):** real AssemblyAI/Deepgram `D-07` benchmark with WER/precision/false-positive/cost evidence, live real-key semantic `RouterProvider` validation, Google Cloud STT V2 gRPC proxy and Gemini live evaluation, optional local `faster-whisper` worker.
 
 Open contract questions are listed in `docs/07-open-questions-and-risks.md` and the Lane A spec; provider evaluation is in `docs/11-audio-provider-evaluation.md`.
+
+**Next-chat handoff:** see [`odd/tasks/minimal-mvp-handoff.md`](./odd/tasks/minimal-mvp-handoff.md) for what is already done (do not redo), human decisions needed, agent-suitable next tasks and recommended order.
