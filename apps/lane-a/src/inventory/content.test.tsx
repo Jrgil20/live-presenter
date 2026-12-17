@@ -1,7 +1,7 @@
 import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ManifestStep } from "../contracts";
-import { QaCardContent, StepContent } from "./content";
+import { QaCardContent, readChart, StepContent } from "./content";
 
 afterEach(cleanup);
 const step = (component_type: ManifestStep["component_type"], payload: Record<string, unknown>): ManifestStep => ({
@@ -24,15 +24,12 @@ describe("StepContent", () => {
     expect(screen.getByText("D")).toBeTruthy();
   });
 
-  it("keeps code line breaks and wraps instead of scrolling", () => {
+  it("keeps code line breaks", () => {
     const { container } = render(<StepContent step={step("code_block", { language: "text", code: "a\nb" })} />);
-    const pre = container.querySelector("pre") as HTMLElement;
-    expect(pre.textContent).toBe("a\nb");
-    expect(pre.style.whiteSpace).toBe("pre-wrap");
-    expect(pre.style.overflowWrap).toBe("anywhere");
+    expect(container.querySelector("pre")?.textContent).toBe("a\nb");
   });
 
-  it("draws proportional bars, values with unit and the total", () => {
+  it("draws proportional bars and values with unit", () => {
     const { container } = render(
       <StepContent
         step={step("micro_3d_chart", {
@@ -45,7 +42,6 @@ describe("StepContent", () => {
     const widths = [...container.querySelectorAll<HTMLElement>("[data-bar]")].map((b) => b.style.width);
     expect(widths).toEqual(["50%", "100%", "0%"]);
     expect(screen.getByText("150 ms")).toBeTruthy();
-    expect(screen.getByText("Total: 450 ms")).toBeTruthy();
     expect(container.querySelector("canvas")).toBeNull();
   });
 
@@ -75,6 +71,18 @@ describe("StepContent", () => {
   ] as const)("shows a plain notice for a malformed %s", (type, payload) => {
     render(<StepContent step={step(type, payload)} />);
     expect(screen.getByText("Contenido no válido")).toBeTruthy();
+  });
+});
+
+describe("readChart", () => {
+  it("returns typed values, with an empty unit when there is none", () => {
+    expect(readChart({ title: "T", series: [{ label: "A", value: 1 }] })).toEqual({ title: "T", unit: "", series: [{ label: "A", value: 1 }] });
+  });
+
+  it("rejects anything it cannot draw honestly", () => {
+    for (const series of [[], [{ label: "A", value: "1" }], [{ label: "", value: 1 }], [{ label: "A", value: NaN }], [null]])
+      expect(readChart({ title: "T", series })).toBeNull();
+    expect(readChart(undefined)).toBeNull();
   });
 });
 

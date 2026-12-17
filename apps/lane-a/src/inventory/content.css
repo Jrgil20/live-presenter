@@ -1,0 +1,29 @@
+/* Private previews. Sizes in em, so each container sets its own scale. The stage styles the same markup in stage.css. */
+:is(.hud, .approval) {
+  & :is(header[data-length], .metric, .image, .chart-rows, .qa-card) { margin: 0; line-height: 1.4; }
+  & :is(.title, .subtitle, .label, .value, .detail, .fact, .source, .invalid) { margin: 0; }
+  & .title { font-size: 2em; line-height: 1.15; color: inherit; }
+  & .subtitle { margin-top: 0.4em; font-size: 1.1em; }
+  & :is(.subtitle, .label, .source, .invalid, .image figcaption) { color: var(--stage-muted); }
+  & :is(.metric, pre, .chart-rows, .invalid) {
+    margin: 0; padding: 0.8em 1em; background: var(--stage-surface);
+    border: 0.06em solid var(--stage-line); border-radius: 0.25em;
+  }
+  & .value { margin: 0.2em 0; font-size: 2em; font-weight: 700; line-height: 1.1; color: var(--stage-accent); }
+  & pre { font: 0.85em/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  & pre code { font: inherit; }
+  & img {
+    display: block; width: auto; max-width: 100%; height: auto; max-height: var(--image-max-height, none);
+    aspect-ratio: 16 / 9; border: 0.06em solid var(--stage-line);
+  }
+  & .image figcaption { margin-top: 0.5em; }
+  & .chart-rows figcaption { margin-bottom: 0.6em; font-weight: 700; }
+  & .chart-rows ul { display: grid; gap: 0.6em; margin: 0; padding: 0; list-style: none; }
+  & .chart-rows li { display: grid; grid-template-columns: 1fr auto; gap: 0.2em 1em; }
+  & .track { grid-column: 1 / -1; height: 0.9em; background: var(--stage-bg); }
+  & .track div { height: 100%; background: var(--stage-accent); }
+  & .qa-card { display: grid; gap: 0.8em 1.5em; align-content: start; }
+  & .qa-card[data-image] { grid-template-columns: minmax(10em, 1fr) minmax(0, 2fr); }
+  & .qa-card .title { font-size: 1.6em; }
+  & .qa-card img { grid-column: 2; grid-row: 1 / 4; }
+}

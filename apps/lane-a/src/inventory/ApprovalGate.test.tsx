@@ -44,7 +44,7 @@ describe("ApprovalGate", () => {
     expect(await screen.findByRole("form", { name: "Revisión del contenido" })).toBeTruthy();
     expect(screen.getAllByText("Arquitectura en dos tiempos").length).toBeGreaterThan(0);
     expect(screen.getAllByRole("heading", { name: "Zero Unseen Flows" }).length).toBeGreaterThan(0);
-    expect(screen.getByText("Total: 700 ms")).toBeTruthy();
+    expect(screen.getByText("350 ms")).toBeTruthy();
     expect(screen.queryByText("EN VIVO")).toBeNull();
   });
 

@@ -1,171 +1,141 @@
-import type { CSSProperties, ReactNode } from "react";
 import type { ManifestStep, QaCard } from "../contracts";
 import { assetUrl } from "../manifest";
+import "./content.css";
 
 type Payload = Record<string, unknown>;
 
-const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
-const optStr = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
-const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+export interface ChartData {
+  title: string;
+  unit: string;
+  series: { label: string; value: number }[];
+}
 
-const box: CSSProperties = { margin: 0, fontSize: "1em", lineHeight: 1.4 };
-const panel: CSSProperties = {
-  ...box,
-  background: "var(--stage-surface)",
-  border: "0.06em solid var(--stage-line)",
-  borderRadius: "0.25em",
-  padding: "0.8em 1em"
-};
-const muted: CSSProperties = { color: "var(--stage-muted)" };
+const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 
-function Invalid() {
-  return <p style={{ ...panel, ...muted }}>Contenido no válido</p>;
+/** Null unless every value can be drawn. */
+export function readChart(payload: Payload | undefined): ChartData | null {
+  const title = text(payload?.title);
+  if (!title || !Array.isArray(payload?.series) || payload.series.length === 0) return null;
+  const series: ChartData["series"] = [];
+  for (const raw of payload.series as unknown[]) {
+    const { label, value } = (raw ?? {}) as Payload;
+    const name = text(label);
+    if (!name || typeof value !== "number" || !Number.isFinite(value)) return null;
+    series.push({ label: name, value });
+  }
+  return { title, unit: text(payload.unit) ?? "", series };
+}
+
+export function InvalidContent() {
+  return <p className="invalid">Contenido no válido</p>;
 }
 
 function Img({ src, alt }: { src: string; alt: string }) {
-  return (
-    <img
-      src={assetUrl(src)}
-      alt={alt}
-      width={1600}
-      height={900}
-      style={{ display: "block", width: "auto", maxWidth: "100%", height: "auto", maxHeight: "var(--image-max-height, none)", aspectRatio: "16 / 9", border: "0.06em solid var(--stage-line)" }}
-    />
-  );
+  return <img src={assetUrl(src)} alt={alt} width={1600} height={900} />;
 }
 
 function Heading({ p }: { p: Payload }) {
-  const title = str(p.title);
-  if (!title) return <Invalid />;
-  const subtitle = optStr(p.subtitle);
+  const title = text(p.title);
+  if (!title) return <InvalidContent />;
+  const subtitle = text(p.subtitle);
   return (
-    <div style={box}>
-      <h2 style={{ margin: 0, fontSize: "2em", lineHeight: 1.15 }}>{title}</h2>
-      {subtitle && <p style={{ ...muted, margin: "0.4em 0 0", fontSize: "1.1em" }}>{subtitle}</p>}
-    </div>
+    <header data-length={title.length > 42 ? "longest" : title.length > 22 ? "long" : "short"}>
+      <h2 className="title">{title}</h2>
+      {subtitle && <p className="subtitle">{subtitle}</p>}
+    </header>
   );
 }
 
 function Metric({ p }: { p: Payload }) {
-  const label = str(p.label);
-  const value = str(p.value);
-  if (!label || !value) return <Invalid />;
-  const detail = optStr(p.detail);
+  const label = text(p.label);
+  const value = text(p.value);
+  if (!label || !value) return <InvalidContent />;
+  const detail = text(p.detail);
   return (
-    <div style={panel}>
-      <p style={{ ...muted, margin: 0 }}>{label}</p>
-      <p style={{ margin: "0.2em 0", fontSize: "2em", fontWeight: 700, color: "var(--stage-accent)", lineHeight: 1.1 }}>{value}</p>
-      {detail && <p style={{ margin: 0 }}>{detail}</p>}
+    <div className="metric">
+      <p className="label">{label}</p>
+      <p className="value">{value}</p>
+      {detail && <p className="detail">{detail}</p>}
     </div>
   );
 }
 
 function Code({ p }: { p: Payload }) {
-  const code = str(p.code);
-  if (!code) return <Invalid />;
+  const code = text(p.code);
+  if (!code) return <InvalidContent />;
   return (
-    <pre
-      style={{
-        ...panel,
-        fontFamily: "var(--mono)",
-        fontSize: "0.85em",
-        whiteSpace: "pre-wrap",
-        overflowWrap: "anywhere"
-      }}
-    >
-      {code}
+    <pre>
+      <code>{code}</code>
     </pre>
   );
 }
 
-function Chart({ p }: { p: Payload }) {
-  const title = str(p.title);
-  const unit = optStr(p.unit) ?? "";
-  if (!title || !Array.isArray(p.series) || p.series.length === 0) return <Invalid />;
-  const rows: { label: string; value: number }[] = [];
-  for (const raw of p.series as unknown[]) {
-    const r = (raw ?? {}) as Payload;
-    const label = str(r.label);
-    const value = num(r.value);
-    if (!label || value === null) return <Invalid />;
-    rows.push({ label, value });
-  }
-  const max = Math.max(0, ...rows.map((r) => r.value));
-  const total = rows.reduce((sum, r) => sum + r.value, 0);
-  const withUnit = (n: number) => (unit ? `${n} ${unit}` : `${n}`);
+export function ChartRows({ chart }: { chart: ChartData }) {
+  const max = Math.max(0, ...chart.series.map((r) => r.value));
   return (
-    <figure style={panel}>
-      <figcaption style={{ fontWeight: 700, marginBottom: "0.6em" }}>{title}</figcaption>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "0.6em" }}>
-        {rows.map((r) => (
+    <figure className="chart-rows">
+      <figcaption>{chart.title}</figcaption>
+      <ul>
+        {chart.series.map((r) => (
           <li key={r.label}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: "1em" }}>
-              <span>{r.label}</span>
-              <span style={{ fontWeight: 700 }}>{withUnit(r.value)}</span>
-            </div>
-            <div aria-hidden style={{ background: "var(--stage-bg)", height: "0.9em", marginTop: "0.2em" }}>
-              <div
-                data-bar
-                style={{
-                  width: `${max > 0 ? (Math.max(0, r.value) / max) * 100 : 0}%`,
-                  height: "100%",
-                  background: "var(--stage-accent)",
-                  boxShadow: "0.15em 0.15em 0 var(--stage-ink)"
-                }}
-              />
+            <span>{r.label}</span>
+            <strong>{`${r.value} ${chart.unit}`.trim()}</strong>
+            <div className="track" aria-hidden>
+              <div data-bar style={{ width: `${max > 0 ? (Math.max(0, r.value) / max) * 100 : 0}%` }} />
             </div>
           </li>
         ))}
       </ul>
-      <p style={{ ...muted, margin: "0.8em 0 0" }}>{`Total: ${withUnit(total)}`}</p>
     </figure>
   );
 }
 
 function ImageStep({ p }: { p: Payload }) {
-  const caption = str(p.caption);
-  const url = str(p.asset_url);
-  if (!caption || !url) return <Invalid />;
+  const caption = text(p.caption);
+  const url = text(p.asset_url);
+  if (!caption || !url) return <InvalidContent />;
   return (
-    <figure style={box}>
+    <figure className="image">
       <Img src={url} alt={caption} />
-      <figcaption style={{ ...muted, marginTop: "0.5em" }}>{caption}</figcaption>
+      <figcaption>{caption}</figcaption>
     </figure>
   );
 }
 
-function renderStep(step: ManifestStep): ReactNode {
+/** Pre-approved content, rendered as is. The stage and the HUD style the same markup. No entrance animation: the stage owns motion. */
+export function StepContent({ step }: { step: ManifestStep }) {
   const p = step.payload ?? {};
   switch (step.component_type) {
-    case "heading": return <Heading p={p} />;
-    case "metric_card": return <Metric p={p} />;
-    case "code_block": return <Code p={p} />;
-    case "micro_3d_chart": return <Chart p={p} />;
-    case "image": return <ImageStep p={p} />;
-    default: return <Invalid />;
+    case "heading":
+      return <Heading p={p} />;
+    case "metric_card":
+      return <Metric p={p} />;
+    case "code_block":
+      return <Code p={p} />;
+    case "micro_3d_chart": {
+      const chart = readChart(p);
+      return chart ? <ChartRows chart={chart} /> : <InvalidContent />;
+    }
+    case "image":
+      return <ImageStep p={p} />;
+    default:
+      return <InvalidContent />;
   }
-}
-
-/** Pre-approved content, rendered as is. Inherits colour from its container. No entrance animation: the stage owns motion. */
-export function StepContent({ step }: { step: ManifestStep }) {
-  return <>{renderStep(step)}</>;
 }
 
 export function QaCardContent({ card }: { card: QaCard }) {
   const c = card.card_payload ?? {};
-  const title = str(c.title);
-  if (!title) return <Invalid />;
-  const fact = optStr(c.key_fact);
-  const img = optStr(c.visual_asset_url);
-  const source = optStr(c.source);
+  const title = text(c.title);
+  if (!title) return <InvalidContent />;
+  const fact = text(c.key_fact);
+  const img = text(c.visual_asset_url);
+  const source = text(c.source);
   return (
-    <article style={{ ...box, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "1.5em" }}>
-      <div style={{ flex: "1 1 12em", display: "grid", gap: "0.8em" }}>
-        <h2 style={{ margin: 0, fontSize: "1.6em", lineHeight: 1.15 }}>{title}</h2>
-        {fact && <p style={{ margin: 0 }}>{fact}</p>}
-        {source && <p style={{ ...muted, margin: 0 }}>{`Fuente: ${source}`}</p>}
-      </div>
-      {img && <div style={{ flex: "2 1 22em" }}><Img src={img} alt={title} /></div>}
+    <article className="qa-card" data-image={img ? "" : undefined}>
+      <h2 className="title">{title}</h2>
+      {fact && <p className="fact">{fact}</p>}
+      {img && <Img src={img} alt={title} />}
+      {source && <p className="source">{`Fuente: ${source}`}</p>}
     </article>
   );
 }
