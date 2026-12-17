@@ -1,0 +1,56 @@
+# @live-presenter/lane-b
+
+Lane B runtime: role-isolated audio capture, streaming ASR adapters, the
+semantic router provider port, closed-inventory whitelist validation, the
+bilingual replay harness and the localhost WebSocket server.
+
+TypeScript strict, `pnpm` only, zero runtime npm dependencies.
+
+## Source layout (`src/`)
+
+| Path | Responsibility |
+| --- | --- |
+| `contracts/` | Shared contract `0.2.0` TypeScript types for `WsEvent` and manifests (`R-SC-01`). |
+| `audio/` | PCM16 framing (`pcm.ts`), WAV codec (`wav.ts`), role-isolated channels and PTT (`streams.ts`), Web Audio bridge (`web-audio-bridge.ts`), VAD segmenter and audio/ASR pipeline. |
+| `asr/` | `AsrProvider` port, streaming transport helpers, simulated/AssemblyAI/Deepgram providers, `LocalWhisperAsrProvider` and `WhisperWindowTranscriber`. |
+| `router/` | Lexical lane, labeled corpus, `RouterProvider` port, cloud JSON transports, router engine, Q&A router and utterance arbitrator. |
+| `state/` | `ActiveStateSyncTracker` for monotonically versioned Lane A snapshots. |
+| `trace/` | Chronological `TransitionTrace` for executed transitions (`R-SC-06`). |
+| `whitelist/` | Manifest-derived closed-inventory whitelist (`R-CI-03`). |
+| `harness/` | Paced WAV replay runner and `replay` CLI (`D-07`). |
+| `server/` | Zero-dependency RFC 6455 framing, Node ASR socket factory and localhost HTTP + WebSocket server. |
+| `index.ts` | Public barrel exports for the package. |
+
+## Scripts
+
+| Script | Command | Purpose |
+| --- | --- | --- |
+| `typecheck` | `pnpm --filter @live-presenter/lane-b typecheck` | Strict TypeScript check with `tsc --noEmit`. |
+| `test` | `pnpm --filter @live-presenter/lane-b test` | Deterministic `node:test` suite via `tsx`. |
+| `replay` | `pnpm --filter @live-presenter/lane-b replay -- --smoke --format console` | Offline bilingual WAV replay harness (`run-replay-cli.ts`). |
+| `proxy` | `pnpm --filter @live-presenter/lane-b proxy` | Start the localhost Lane B server (`run-lane-b-server.ts`). |
+
+Root contract validation remains `python3 scripts/check_contracts.py`.
+
+## Server endpoints
+
+`pnpm --filter @live-presenter/lane-b proxy` listens on `127.0.0.1:8787` by
+default (`LANE_B_HOST` / `LANE_B_PORT` override it). Localhost `Origin` headers
+are allowed by default; other origins are rejected with HTTP 403.
+
+| Endpoint | Protocol | Purpose |
+| --- | --- | --- |
+| `/ws/session` | WebSocket | Contract `0.2.0` state-bus bridge. Clients send binary PCM16 mono 16 kHz audio frames (little-endian) and JSON control events (`ACTIVE_STATE_SYNC`, `PIN_NODE`, `FORCE_GOTO`, `DISMISS_QA`, `UNDO_LAST_TRANSITION`, or executed transition events for `/trace`). The server broadcasts `WsEvent` JSON such as `LISTENING`, `TRANSCRIPT_UPDATE`, `ANTICIPATING` and `UNDO_LAST_TRANSITION`. Optional `?role=mic_qa` routes audio to the isolated Q&A lane. |
+| `/ws/asr-proxy` | WebSocket | Server-side ASR credential proxy. Accepts binary PCM16 mono 16 kHz frames and forwards provider `TRANSCRIPT_UPDATE` JSON. API keys stay in server environment variables and never reach browser clients; requires a configured `createProxyAsrProvider`. Optional `?role=mic_qa`. |
+| `/health` | HTTP `GET` | JSON health snapshot: `{ status, presentationId, asrState, safeHold }`. |
+| `/trace` | HTTP `GET` | Chronological JSON array of executed, whitelisted transition events (`R-SC-06`). |
+
+## Environment
+
+Copy root `.env.example` to `.env` (never commit secrets) or export the
+variables in the shell. `ASR_PROVIDER` selects `simulated` (default),
+`assemblyai` or `deepgram`; `ROUTER_PROVIDER` selects the semantic router
+adapter. Keys are read server-side only. See
+[`docs/11-audio-provider-evaluation.md`](../../docs/11-audio-provider-evaluation.md)
+for the provider evaluation protocol and replay commands; no measured latency,
+WER or benchmark numbers are claimed in this package.
