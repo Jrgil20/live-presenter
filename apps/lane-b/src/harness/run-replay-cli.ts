@@ -7,12 +7,17 @@ import {
 } from "../asr/assemblyai-asr-provider.js";
 import type { AsrLanguageHint, AsrProvider } from "../asr/asr-provider.js";
 import { DeepgramAsrProvider } from "../asr/deepgram-asr-provider.js";
-import { SimulatedAsrProvider } from "../asr/simulated-asr-provider.js";
+import {
+  SimulatedAsrProvider,
+  type SimulatedUtterance
+} from "../asr/simulated-asr-provider.js";
 import { samplesForDurationMs } from "../audio/pcm.js";
 import type { AudioRole } from "../audio/streams.js";
 import { encodeWavPcm16Mono } from "../audio/wav.js";
 import type { Manifest } from "../contracts/manifest.js";
 import { createNodeAsrSocketFactory } from "../server/node-asr-socket.js";
+import { preflightWavBuffer, type WavPreflightReport } from "./preflight-wav.js";
+import { formatReplayEvidenceMarkdown } from "./replay-evidence.js";
 import {
   DEFAULT_REPLAY_CHUNK_MS,
   DEFAULT_REPLAY_PACING,
@@ -34,7 +39,15 @@ interface CliArgs {
   chunkMs: number;
   format: "json" | "console" | "both";
   outPath?: string;
+  markdownOutPath?: string;
   smoke: boolean;
+  preflightOnly: boolean;
+  allowWarnings: boolean;
+}
+
+interface PreflightEntry {
+  readonly take: string;
+  readonly preflight: WavPreflightReport;
 }
 
 function parseArgs(argv: readonly string[]): CliArgs {
@@ -47,7 +60,9 @@ function parseArgs(argv: readonly string[]): CliArgs {
     pacing: DEFAULT_REPLAY_PACING,
     chunkMs: DEFAULT_REPLAY_CHUNK_MS,
     format: "both",
-    smoke: false
+    smoke: false,
+    preflightOnly: false,
+    allowWarnings: false
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -58,6 +73,14 @@ function parseArgs(argv: readonly string[]): CliArgs {
     }
     if (flag === "--smoke") {
       args.smoke = true;
+      continue;
+    }
+    if (flag === "--preflight-only") {
+      args.preflightOnly = true;
+      continue;
+    }
+    if (flag === "--allow-warnings") {
+      args.allowWarnings = true;
       continue;
     }
     if (flag === "--provider" && (next === "simulated" || next === "assemblyai" || next === "deepgram")) {
@@ -110,32 +133,55 @@ function parseArgs(argv: readonly string[]): CliArgs {
       index += 1;
       continue;
     }
+    if (flag === "--markdown-out" && next !== undefined) {
+      args.markdownOutPath = resolve(next);
+      index += 1;
+      continue;
+    }
     throw new Error(`Unsupported or incomplete CLI argument: ${String(flag)}`);
   }
   return args;
+}
+
+function simulatedUtterancesForRole(role: AudioRole): SimulatedUtterance[] {
+  if (role === "mic_qa") {
+    return [
+      {
+        text: "¿Cuál es la latencia real?",
+        language: "es",
+        partials: []
+      },
+      {
+        text: "¿Cuánto cuesta el plan enterprise?",
+        language: "es",
+        partials: []
+      }
+    ];
+  }
+  return [
+    {
+      text: "ahora en el pipeline con cold-start, veamos los números",
+      language: "es-en",
+      partials: ["ahora en el pipeline", "ahora en el pipeline con cold-start, veamos los números"]
+    },
+    {
+      text: "aún no veamos los números",
+      language: "es",
+      partials: ["aún no veamos"]
+    },
+    {
+      text: "volver atrás",
+      language: "es",
+      partials: ["volver"]
+    }
+  ];
 }
 
 function createProviderFromEnv(args: CliArgs): { provider: AsrProvider; label: string } {
   if (args.provider === "simulated") {
     return {
       label: "simulated",
-      provider: new SimulatedAsrProvider([
-        {
-          text: "ahora en el pipeline con cold-start, veamos los números",
-          language: "es-en",
-          partials: ["ahora en el pipeline", "ahora en el pipeline con cold-start, veamos los números"]
-        },
-        {
-          text: "aún no veamos los números",
-          language: "es",
-          partials: ["aún no veamos"]
-        },
-        {
-          text: "volver atrás",
-          language: "es",
-          partials: ["volver"]
-        }
-      ])
+      provider: new SimulatedAsrProvider(simulatedUtterancesForRole(args.role))
     };
   }
 
@@ -175,6 +221,59 @@ function createProviderFromEnv(args: CliArgs): { provider: AsrProvider; label: s
   };
 }
 
+function formatPreflightConsole(entry: PreflightEntry): string {
+  const report = entry.preflight;
+  return [
+    `[Preflight] ${entry.take}: duration=${report.durationMs} ms sampleRate=${report.sampleRate} Hz channels=${report.channels}`,
+    `  averageRms=${report.averageRms.toFixed(4)} peakRms=${report.peakRms.toFixed(4)} peakAmplitude=${report.peakAmplitude.toFixed(4)} clippedSamples=${report.clippedSampleCount}`,
+    `  warnings=${report.warnings.length === 0 ? "none" : report.warnings.join(" | ")}`
+  ].join("\n");
+}
+
+function writeJsonOutput(entries: readonly PreflightEntry[], args: CliArgs): void {
+  const serialized =
+    entries.length === 1 && entries[0] !== undefined
+      ? JSON.stringify(entries[0], null, 2)
+      : JSON.stringify(entries, null, 2);
+  if (args.format === "json" || args.format === "both") {
+    console.log(serialized);
+  }
+  if (args.outPath !== undefined) {
+    writeFileSync(args.outPath, `${serialized}\n`, "utf8");
+  }
+}
+
+function validateWavInputs(
+  wavPaths: readonly string[],
+  allowWarnings: boolean
+): Array<{ readonly take: string; readonly bytes: Uint8Array; readonly preflight: WavPreflightReport }> {
+  const validated: Array<{
+    readonly take: string;
+    readonly bytes: Uint8Array;
+    readonly preflight: WavPreflightReport;
+  }> = [];
+  for (const wavPath of wavPaths) {
+    const bytes = new Uint8Array(readFileSync(resolve(wavPath)));
+    const preflight = preflightWavBuffer(bytes);
+    validated.push({ take: wavPath, bytes, preflight });
+    if (preflight.warnings.length > 0) {
+      for (const warning of preflight.warnings) {
+        console.error(`[Preflight] ${wavPath}: ${warning}`);
+      }
+      if (!allowWarnings) {
+        throw new Error(
+          `WAV preflight reported warnings for ${wavPath}; confirm the recording and re-run with --allow-warnings to proceed.`
+        );
+      }
+    } else {
+      console.error(
+        `[Preflight] ${wavPath}: ok (${preflight.durationMs} ms, ${preflight.sampleRate} Hz, ${preflight.channels} ch, average RMS ${preflight.averageRms.toFixed(4)}, peak RMS ${preflight.peakRms.toFixed(4)}, peak amplitude ${preflight.peakAmplitude.toFixed(4)}, clipped samples ${preflight.clippedSampleCount})`
+      );
+    }
+  }
+  return validated;
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   const manifest = JSON.parse(readFileSync(args.manifestPath, "utf8")) as Manifest;
@@ -201,11 +300,24 @@ async function main(): Promise<void> {
     if (args.wavPaths.length === 0) {
       throw new Error("Provide at least one --wav <path> or use --smoke");
     }
-    for (const wavPath of args.wavPaths) {
-      const wavBytes = new Uint8Array(readFileSync(resolve(wavPath)));
+    const validatedWavs = validateWavInputs(args.wavPaths, args.allowWarnings);
+    const preflightEntries: PreflightEntry[] = validatedWavs.map((entry) => ({
+      take: entry.take,
+      preflight: entry.preflight
+    }));
+    if (args.preflightOnly) {
+      if (args.format === "console" || args.format === "both") {
+        for (const entry of preflightEntries) {
+          console.log(formatPreflightConsole(entry));
+        }
+      }
+      writeJsonOutput(preflightEntries, args);
+      return;
+    }
+    for (const entry of validatedWavs) {
       const { provider, label } = createProviderFromEnv(args);
       const report = await runWavReplay({
-        wavBytes,
+        wavBytes: entry.bytes,
         manifest,
         provider,
         providerLabel: label,
@@ -214,7 +326,7 @@ async function main(): Promise<void> {
         chunkDurationMs: args.chunkMs,
         pacingMultiplier: args.pacing
       });
-      reports.push({ take: wavPath, report });
+      reports.push({ take: entry.take, report });
     }
   }
 
@@ -233,6 +345,9 @@ async function main(): Promise<void> {
   }
   if (args.outPath !== undefined) {
     writeFileSync(args.outPath, `${serialized}\n`, "utf8");
+  }
+  if (args.markdownOutPath !== undefined) {
+    writeFileSync(args.markdownOutPath, `${formatReplayEvidenceMarkdown(reports)}\n`, "utf8");
   }
 }
 

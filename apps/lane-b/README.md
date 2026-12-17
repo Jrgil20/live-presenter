@@ -27,7 +27,8 @@ TypeScript strict, `pnpm` only, zero runtime npm dependencies.
 | --- | --- | --- |
 | `typecheck` | `pnpm --filter @live-presenter/lane-b typecheck` | Strict TypeScript check with `tsc --noEmit`. |
 | `test` | `pnpm --filter @live-presenter/lane-b test` | Deterministic `node:test` suite via `tsx`. |
-| `replay` | `pnpm --filter @live-presenter/lane-b replay -- --smoke --format console` | Offline bilingual WAV replay harness (`run-replay-cli.ts`). |
+| `replay` | `pnpm --filter @live-presenter/lane-b replay -- --smoke --format console` | Offline bilingual WAV replay harness (`run-replay-cli.ts`). Preflights every WAV before reading credentials (`--preflight-only` validates without replay; `--allow-warnings` requires explicit confirmation after silent/clipping warnings); `--markdown-out <path>` writes the D-07 evidence table. |
+| `router-probe` | `pnpm --filter @live-presenter/lane-b router-probe -- --out evidence/<file>.json` | Bounded local `127.0.0.1` scripted OpenAI-compatible fixture probe through `createCloudRouterProviderFromEnv(process.env)`, `CloudSemanticRouterProvider` and `RouterEngine`; verifies fixed decisions and `HOLD` fail-safe on local error/timeout. Local contract/transport probe, not a real model benchmark. |
 | `proxy` | `pnpm --filter @live-presenter/lane-b proxy` | Start the localhost Lane B server (`run-lane-b-server.ts`). |
 
 Root contract validation remains `python3 scripts/check_contracts.py`.
