@@ -1,0 +1,88 @@
+{
+  "probe_kind": "local-loopback-fixture",
+  "generated_at": "2026-12-17T00:59:58.983Z",
+  "manifest": "examples/manifest.example.json",
+  "environment_probe": {
+    "provider_from_process_env_before_local_config": "undefined",
+    "provider_from_process_env_with_local_config": "defined",
+    "router_provider": "gemini",
+    "router_model": "local-fixture-router",
+    "router_base_url": "http://127.0.0.1:38043/v1",
+    "router_api_key_configured": true,
+    "router_api_key_env": "GEMINI_API_KEY"
+  },
+  "fixture_note": "Local 127.0.0.1 scripted OpenAI-compatible fixture server; no real LLM, cloud API or real credentials were used.",
+  "probes": [
+    {
+      "id": "paraphrase",
+      "utterance": "revisemos las cifras de rendimiento y presupuesto de latencia",
+      "expected_kind": "PRELOAD",
+      "expected_target_id": "node_metrics",
+      "result": {
+        "kind": "PRELOAD",
+        "lane": "semantic",
+        "candidate": {
+          "action": "GOTO_NODE",
+          "target_id": "node_metrics",
+          "confidence": 0.86,
+          "source": "semantic"
+        }
+      },
+      "duration_ms": 38.445,
+      "passed": true
+    },
+    {
+      "id": "negation_trap",
+      "utterance": "hoy no vamos a entrar en métricas de costos",
+      "expected_kind": "HOLD",
+      "expected_reason": "NEGATED_OR_DEFERRED",
+      "result": {
+        "kind": "HOLD",
+        "lane": "semantic",
+        "reason": "NEGATED_OR_DEFERRED"
+      },
+      "duration_ms": 4.289,
+      "passed": true
+    },
+    {
+      "id": "ambiguous",
+      "utterance": "tal vez veamos algo después",
+      "expected_kind": "HOLD",
+      "expected_reason": "AMBIGUOUS",
+      "result": {
+        "kind": "HOLD",
+        "lane": "semantic",
+        "reason": "AMBIGUOUS"
+      },
+      "duration_ms": 2.305,
+      "passed": true
+    }
+  ],
+  "fail_safe": [
+    {
+      "id": "error",
+      "utterance": "produce un error local controlado",
+      "expected_reason": "PROVIDER_ERROR",
+      "result": {
+        "kind": "HOLD",
+        "lane": "semantic",
+        "reason": "PROVIDER_ERROR"
+      },
+      "duration_ms": 2.885,
+      "passed": true
+    },
+    {
+      "id": "timeout",
+      "utterance": "produce un timeout local controlado",
+      "expected_reason": "PROVIDER_TIMEOUT",
+      "result": {
+        "kind": "HOLD",
+        "lane": "semantic",
+        "reason": "PROVIDER_TIMEOUT"
+      },
+      "duration_ms": 253.119,
+      "configured_timeout_ms": 250,
+      "passed": true
+    }
+  ]
+}
