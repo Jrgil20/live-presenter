@@ -1,4 +1,4 @@
-import type { Manifest, StateTransitionEvent, Whitelist, WsEvent } from "../contracts";
+import type { Manifest, StateTransitionEvent, Whitelist, WsEvent } from "@live-presenter/contracts";
 import type { KeyCommand } from "../core/keyboard";
 import { applyIntent, createSession, toActiveStateSync } from "../core/session";
 import { loadTemplateId, loadView, saveTemplateId, saveView, type HudChannel } from "../core/window-sync";

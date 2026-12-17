@@ -1,4 +1,4 @@
-import type { WsEvent } from "../contracts";
+import type { WsEvent } from "@live-presenter/contracts";
 import type { TranscriptSegment } from "../types";
 
 type Obj = Record<string, unknown>;

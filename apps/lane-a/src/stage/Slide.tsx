@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import type { CSSProperties } from "react";
-import type { ManifestNode, ManifestStep } from "../contracts";
+import type { ManifestNode, ManifestStep } from "@live-presenter/contracts";
 import { readChart, StepContent } from "../inventory/content";
 import type { Template } from "../templates";
 import { compose, nodeKind, slotFor, supportsSlots } from "../templates/compositions";

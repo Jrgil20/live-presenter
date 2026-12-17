@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import examples from "../../../../examples/ws-events.example.json";
-import type { WsEvent } from "../contracts";
+import type { WsEvent } from "@live-presenter/contracts";
 import type { TranscriptSegment } from "../types";
 import { interpret, mergeSegment, parseFrame } from "./inbound";
 

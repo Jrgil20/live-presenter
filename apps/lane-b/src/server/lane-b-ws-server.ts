@@ -10,19 +10,19 @@ import {
 } from "../asr/asr-provider.js";
 import { AudioAsrPipeline } from "../audio/audio-pipeline.js";
 import type { AudioRole } from "../audio/streams.js";
-import type {
-  ActiveStateSyncEvent,
-  ManualOverrideEvent,
-  StateTransitionEvent,
-  WsEvent
-} from "../contracts/events.js";
-import type { Manifest } from "../contracts/manifest.js";
+import {
+  createWhitelist,
+  type ActiveStateSyncEvent,
+  type Manifest,
+  type ManualOverrideEvent,
+  type StateTransitionEvent,
+  type WsEvent
+} from "@live-presenter/contracts";
 import { UtteranceArbitrator } from "../router/arbitrator.js";
 import { QaRouter } from "../router/qa-router.js";
 import { RouterEngine } from "../router/router-engine.js";
 import type { RouterProvider } from "../router/router-provider.js";
 import { TransitionTrace } from "../trace/transition-trace.js";
-import { createWhitelist } from "../whitelist/whitelist.js";
 import {
   WS_OPCODE_BINARY,
   WS_OPCODE_CLOSE,

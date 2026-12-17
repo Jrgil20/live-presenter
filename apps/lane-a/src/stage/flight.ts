@@ -1,4 +1,4 @@
-import type { ManifestNode } from "../contracts";
+import type { ManifestNode } from "@live-presenter/contracts";
 
 /** One world unit is 100 CSS px. At this distance a station fills the 1920 x 1080 canvas exactly. */
 export const PX = 100;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import type { Manifest } from "../contracts";
+import type { Manifest } from "@live-presenter/contracts";
 import { checkInventory, loadApproval, saveApproval } from "./approval";
 import { QaCardContent, StepContent } from "./content";
 import "./approval.css";

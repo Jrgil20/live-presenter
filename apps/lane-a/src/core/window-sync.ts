@@ -1,4 +1,4 @@
-import type { Whitelist } from "../contracts";
+import type { Whitelist } from "@live-presenter/contracts";
 import type { ConfirmedView, StageMessage } from "../types";
 
 const CHANNEL = "live-presenter:stage";

@@ -1,7 +1,5 @@
 import type { AudioRole } from "../audio/streams.js";
-import type { StateTransitionEvent, TranscriptUpdateEvent } from "../contracts/events.js";
-import type { Manifest, QaCard } from "../contracts/manifest.js";
-import type { Whitelist } from "../whitelist/whitelist.js";
+import type { Manifest, QaCard, StateTransitionEvent, TranscriptUpdateEvent, Whitelist } from "@live-presenter/contracts";
 import { normalizeTranscript } from "./lexical.js";
 
 export const DEFAULT_QA_SEMANTIC_TIMEOUT_MS = 2_000;

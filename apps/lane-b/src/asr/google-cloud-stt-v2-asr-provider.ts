@@ -1,4 +1,4 @@
-import type { TranscriptUpdateEvent } from "../contracts/events.js";
+import type { TranscriptUpdateEvent } from "@live-presenter/contracts";
 import {
   DEFAULT_ASR_LANGUAGE_HINT,
   type AsrLanguageHint,

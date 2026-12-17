@@ -1,5 +1,4 @@
-import type { StateTransitionEvent } from "../contracts/events.js";
-import type { Whitelist } from "../whitelist/whitelist.js";
+import type { StateTransitionEvent, Whitelist } from "@live-presenter/contracts";
 
 export type TransitionTraceRecordResult =
   | { readonly recorded: true }

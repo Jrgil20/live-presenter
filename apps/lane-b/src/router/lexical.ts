@@ -1,5 +1,4 @@
-import type { Manifest } from "../contracts/manifest.js";
-import type { Whitelist } from "../whitelist/whitelist.js";
+import type { Manifest, Whitelist } from "@live-presenter/contracts";
 
 export type LexicalDecision =
   | { kind: "HOLD" }

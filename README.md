@@ -56,8 +56,8 @@ It validates every JSON Schema, cross-checks `examples/manifest.example.json` (u
 | Command | What it does |
 | --- | --- |
 | `python3 scripts/check_contracts.py` | Validate schemas, examples, internal links and symlinks (exit 0 = OK) |
-| `pnpm -r typecheck` | Strict TypeScript check for Lane A and Lane B |
-| `pnpm -r test` | Run Lane A Vitest suite and Lane B `node:test` suite |
+| `pnpm -r typecheck` | Strict TypeScript check for contracts, Lane A and Lane B |
+| `pnpm -r test` | Run contracts, Lane A Vitest and Lane B `node:test` suites |
 | `pnpm --filter @live-presenter/lane-a build` | Production build of Lane A HUD + stage |
 | `pnpm --filter @live-presenter/lane-a dev` | Start Vite dev server for HUD/stage windows |
 | `pnpm --filter @live-presenter/lane-b replay -- --smoke --format console` | Offline bilingual WAV replay smoke (`run-replay-cli.ts`) |
@@ -76,12 +76,13 @@ live-presenter/
 │   ├── 01-vision-and-scope.md ... 11-audio-provider-evaluation.md
 │   └── adr/               # Architecture Decision Records (Proposed)
 ├── apps/lane-a/           # Lane A React/Vite stage, private HUD, 15 templates, tests
-├── apps/lane-b/           # Lane B TypeScript package (audio/ASR/router/whitelist, WS server, replay harness)
+├── apps/lane-b/           # Lane B TypeScript package (audio/ASR/router, WS server, replay harness)
+├── packages/contracts/    # Shared contract 0.2.0 TypeScript types + whitelist (@live-presenter/contracts)
 ├── odd/tasks/             # Feature specs and task logs (Lane A spec included)
 ├── rules/                 # Hard invariants with stable R-* rule IDs
 ├── schemas/               # Normative JSON Schemas: manifest + WebSocket events
 ├── examples/              # Reference manifest (4 nodes + 3 QA cards) and event sequence
-├── pnpm-workspace.yaml    # Workspace: apps/lane-a, apps/lane-b (packages/contracts planned)
+├── pnpm-workspace.yaml    # Workspace: packages/contracts, apps/lane-a, apps/lane-b
 ├── scripts/               # Zero-dependency contract checks
 └── .agents/skills/        # Project skill runbook for agents
 ```

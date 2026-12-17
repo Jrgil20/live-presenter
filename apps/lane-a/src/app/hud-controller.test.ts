@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { ActiveStateSyncEvent, StateTransitionEvent } from "../contracts";
+import type { ActiveStateSyncEvent, StateTransitionEvent } from "@live-presenter/contracts";
 import { manifest, whitelist } from "../manifest";
 import type { ConfirmedView } from "../types";
 import { createHudController } from "./hud-controller";

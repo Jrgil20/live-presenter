@@ -2,13 +2,13 @@ import type { AsrProvider, AsrProviderState, AsrProviderStatus } from "../asr/as
 import type { AudioRole } from "../audio/streams.js";
 import type {
   ActiveStateSyncEvent,
+  Manifest,
   ManualOverrideEvent,
   StateTransitionEvent,
-  TranscriptUpdateEvent
-} from "../contracts/events.js";
-import type { Manifest } from "../contracts/manifest.js";
+  TranscriptUpdateEvent,
+  Whitelist
+} from "@live-presenter/contracts";
 import { ActiveStateSyncTracker, type ActiveStateSyncResult } from "../state/active-state-sync.js";
-import type { Whitelist } from "../whitelist/whitelist.js";
 import { matchLexicalDecision, normalizeTranscript } from "./lexical.js";
 import {
   buildRouterProviderContext,

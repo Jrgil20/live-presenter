@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { motionValue, useReducedMotion } from "framer-motion";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Manifest } from "../contracts";
+import type { Manifest } from "@live-presenter/contracts";
 import type { ConfirmedView } from "../types";
 import { templates } from "../templates";
 import { Stage } from "./Stage";

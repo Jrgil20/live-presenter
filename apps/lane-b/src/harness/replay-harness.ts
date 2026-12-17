@@ -8,13 +8,11 @@ import {
 import { PCM_SAMPLE_RATE_HZ, samplesForDurationMs } from "../audio/pcm.js";
 import type { AudioRole } from "../audio/streams.js";
 import { decodeWavPcm16Mono } from "../audio/wav.js";
-import type { TranscriptUpdateEvent } from "../contracts/events.js";
-import type { Manifest } from "../contracts/manifest.js";
+import { createWhitelist, type Manifest, type TranscriptUpdateEvent } from "@live-presenter/contracts";
 import { normalizeTranscript } from "../router/lexical.js";
 import { QaRouter, type QaRouteResult } from "../router/qa-router.js";
 import { RouterEngine, type RouterResult } from "../router/router-engine.js";
 import type { RouterProvider } from "../router/router-provider.js";
-import { createWhitelist } from "../whitelist/whitelist.js";
 
 export const DEFAULT_REPLAY_CHUNK_MS = 50;
 export const DEFAULT_REPLAY_PACING = 1.0;

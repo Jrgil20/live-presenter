@@ -1,4 +1,4 @@
-import type { ManifestNode } from "../contracts";
+import type { ManifestNode } from "@live-presenter/contracts";
 import { readChart, type ChartData } from "../inventory/content";
 
 /** Shared by the HTML labels and the WebGL bars, in px inside the chart slot. */

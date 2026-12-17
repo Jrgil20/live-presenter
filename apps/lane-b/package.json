@@ -10,6 +10,9 @@
     "router-probe": "node --import tsx src/harness/run-router-probe.ts",
     "proxy": "node --import tsx src/server/run-lane-b-server.ts"
   },
+  "dependencies": {
+    "@live-presenter/contracts": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "tsx": "^4.19.2",

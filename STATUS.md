@@ -11,6 +11,7 @@ Contracts `0.2.0` and both lane slices are implemented. The **minimal viable MVP
 - Structured docs (`docs/01`–`11`) and Proposed ADRs (`docs/adr/`).
 - Working JSON Schemas `0.2.0` for manifest and WebSocket events (`schemas/`) plus `scripts/check_contracts.py` (194 checks).
 - Joint decisions `D-01`–`D-06` in `docs/10-ai-usage.md`; proposed `D-07` and provider evaluation protocol in `docs/11-audio-provider-evaluation.md`.
+- Shared contracts package `@live-presenter/contracts` (`packages/contracts/`): `WsEvent`, manifest types and `createWhitelist`; Lane A and Lane B import it directly with wire behavior `0.2.0` unchanged.
 - Lane A (`apps/lane-a/`, 288 Vitest tests, build OK): stage + private HUD, 15 templates with WebGL objects and flat fallback, keyboard controls (`1..4`, `Q1..Q3`, `Z`/`Backspace`, `P`, arrows, Enter/Esc), Accept-to-Advance and guided 400 ms countdown, `BroadcastChannel` sync with reload recovery, approval gate hashing manifest/assets, whitelist/session guards, and executed-transition forwarding to Lane B `/trace`.
 - Lane B (`apps/lane-b/`, 86 `node:test` tests): audio capture abstractions, Web Audio/MediaStream bridge with mandatory echo/noise constraints, VAD/segmenter, PCM16 WAV codec/preflight/replay harness, `AsrProvider` adapters (simulated, AssemblyAI, Deepgram, Google Cloud STT V2 boundary, optional local Whisper port), router stability (`RouterEngine`, lexical/semantic, arbitrator, trace), cloud/Gemini env routes, server-side `/ws/asr-proxy` + `/ws/session` + `/health` + `/trace`, and local evidence under `apps/lane-b/evidence/`.
 - Reference manifest with 4 nodes + 3 Q&A cards and an event sequence example (`examples/`), with the four demo images in `apps/lane-a/public/assets/`.
@@ -18,7 +19,7 @@ Contracts `0.2.0` and both lane slices are implemented. The **minimal viable MVP
 
 ## Next step (minimal viable MVP)
 
-- **Both:** resolve the remaining open points in the [Lane A spec](./odd/tasks/lane-a-stage-hud.md#open-with-jesús) — additive contract extension for remote `REVEAL_STEP`/`SHOW_QA_CARD` proposals, moving shared types to `packages/contracts`, microphone capture ownership, and template storage decision — then connect lanes end-to-end (`I1`) using `VITE_LANE_B_URL`, verify `HOLD` changes nothing, rehearse interruption (`I2`) and record pilot results (`I3`).
+- **Both:** resolve the remaining open points in the [Lane A spec](./odd/tasks/lane-a-stage-hud.md#open-with-jesús) — additive contract extension for remote `REVEAL_STEP`/`SHOW_QA_CARD` proposals, microphone capture ownership, and template storage decision — then connect lanes end-to-end (`I1`) using `VITE_LANE_B_URL`, verify `HOLD` changes nothing, rehearse interruption (`I2`) and record pilot results (`I3`).
 - **Lane A (Jean):** complete target projector/display and accessibility check (`A5`), and final look review of the 15 templates.
 - **Both:** approve demo content jointly (`S3`); validate physical microphone/PTT capture only if the MVP demo includes live voice.
 - **Post-MVP (not MVP blockers):** real AssemblyAI/Deepgram `D-07` benchmark with WER/precision/false-positive/cost evidence, live real-key semantic `RouterProvider` validation, Google Cloud STT V2 gRPC proxy and Gemini live evaluation, optional local `faster-whisper` worker.

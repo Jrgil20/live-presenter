@@ -1,4 +1,4 @@
-import type { WsEvent } from "../contracts";
+import type { WsEvent } from "@live-presenter/contracts";
 import type { ProposableIntent } from "../types";
 
 /** `propose_next_step` is local: contract 0.2.0 cannot carry a step proposal. */

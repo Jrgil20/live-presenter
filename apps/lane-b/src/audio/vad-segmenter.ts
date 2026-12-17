@@ -1,4 +1,4 @@
-import type { ListeningEvent } from "../contracts/events.js";
+import type { ListeningEvent } from "@live-presenter/contracts";
 import {
   PCM_CHANNEL_COUNT,
   PCM_SAMPLE_RATE_HZ,

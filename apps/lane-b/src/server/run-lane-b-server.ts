@@ -11,7 +11,7 @@ import {
 } from "../asr/asr-provider.js";
 import { DeepgramAsrProvider } from "../asr/deepgram-asr-provider.js";
 import { SimulatedAsrProvider } from "../asr/simulated-asr-provider.js";
-import type { Manifest } from "../contracts/manifest.js";
+import type { Manifest } from "@live-presenter/contracts";
 import { createCloudRouterProviderFromEnv } from "../router/cloud-router-provider.js";
 import { createLaneBWsServer } from "./lane-b-ws-server.js";
 import { createNodeAsrSocketFactory } from "./node-asr-socket.js";
