@@ -1,0 +1,6 @@
+Take: in-memory-smoke.wav
+[Replay Harness] provider=simulated-smoke role=mic_presenter
+  audio: 500.0 ms | chunks=10 (50 ms) | pacing=1x | elapsed=450.0 ms
+  ASR clock: partials=4 finals=3 segments=3 retractions=0 latePartials=0 degraded=0 | p50=0 ms p95=0 ms
+  Lexical/QA clock: evals=7 preloads=1 undos=1 holds=5 qaPreloads=0 qaOffInventory=0 | p50=0 ms p95=0 ms
+  Semantic clock: evals=0 preloads=0 holds=0 unknowns=0 | p50=n/a p95=n/a

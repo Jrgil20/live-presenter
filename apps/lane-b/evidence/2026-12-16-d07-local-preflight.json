@@ -1,0 +1,66 @@
+[
+  {
+    "take": "take1.wav",
+    "preflight": {
+      "durationMs": 500,
+      "sampleCount": 8000,
+      "sampleRate": 16000,
+      "channels": 1,
+      "averageRms": 0.17677725561175806,
+      "peakRms": 0.17827664307991684,
+      "peakAmplitude": 0.25,
+      "clippedSampleCount": 0,
+      "silent": false,
+      "clipped": false,
+      "warnings": []
+    }
+  },
+  {
+    "take": "take2.wav",
+    "preflight": {
+      "durationMs": 500,
+      "sampleCount": 8000,
+      "sampleRate": 16000,
+      "channels": 1,
+      "averageRms": 0.17677808669692474,
+      "peakRms": 0.17677808669692474,
+      "peakAmplitude": 0.25,
+      "clippedSampleCount": 0,
+      "silent": false,
+      "clipped": false,
+      "warnings": []
+    }
+  },
+  {
+    "take": "take3.wav",
+    "preflight": {
+      "durationMs": 500,
+      "sampleCount": 8000,
+      "sampleRate": 16000,
+      "channels": 1,
+      "averageRms": 0.17677703706773523,
+      "peakRms": 0.17773043651395962,
+      "peakAmplitude": 0.25,
+      "clippedSampleCount": 0,
+      "silent": false,
+      "clipped": false,
+      "warnings": []
+    }
+  },
+  {
+    "take": "take3-qa.wav",
+    "preflight": {
+      "durationMs": 500,
+      "sampleCount": 8000,
+      "sampleRate": 16000,
+      "channels": 1,
+      "averageRms": 0.17677722390952308,
+      "peakRms": 0.17729305102290496,
+      "peakAmplitude": 0.25,
+      "clippedSampleCount": 0,
+      "silent": false,
+      "clipped": false,
+      "warnings": []
+    }
+  }
+]

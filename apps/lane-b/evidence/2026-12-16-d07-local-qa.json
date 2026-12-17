@@ -1,0 +1,110 @@
+{
+  "role": "mic_qa",
+  "providerLabel": "simulated",
+  "audioDurationMs": 500,
+  "chunksSent": 10,
+  "chunkDurationMs": 50,
+  "pacingMultiplier": 1,
+  "elapsedMs": 456.859965,
+  "asrMetrics": {
+    "partialFrames": 0,
+    "finalFrames": 2,
+    "uniqueSegments": 2,
+    "retractedSegments": 0,
+    "latePartialsAfterFinal": 0,
+    "degradedEvents": 0,
+    "deliveryLatency": {
+      "count": 2,
+      "p50Ms": 0.044,
+      "p95Ms": 0.162,
+      "maxMs": 0.162
+    }
+  },
+  "lexicalMetrics": {
+    "evaluations": 2,
+    "preloads": 0,
+    "undos": 0,
+    "holds": 0,
+    "qaPreloads": 1,
+    "qaOffInventory": 1,
+    "processingLatency": {
+      "count": 2,
+      "p50Ms": 0.438,
+      "p95Ms": 0.86,
+      "maxMs": 0.86
+    }
+  },
+  "semanticMetrics": {
+    "evaluations": 0,
+    "preloads": 0,
+    "holds": 0,
+    "unknowns": 0,
+    "processingLatency": {
+      "count": 0,
+      "p50Ms": null,
+      "p95Ms": null,
+      "maxMs": null
+    }
+  },
+  "statusHistory": [
+    {
+      "atMs": 129.608622,
+      "audioOffsetMs": 0,
+      "status": {
+        "state": "listening"
+      }
+    },
+    {
+      "atMs": 586.022877,
+      "audioOffsetMs": 500,
+      "status": {
+        "state": "stopped"
+      }
+    }
+  ],
+  "frames": [
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "seg_001",
+        "text": "¿Cuál es la latencia real?",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 129.803098,
+      "audioOffsetMs": 50,
+      "sinceLastChunkSentMs": 0.16170999999999935,
+      "lexicalDurationMs": 0.8599869999999896,
+      "qaResult": {
+        "kind": "PRELOAD_QA",
+        "candidate": {
+          "action": "SHOW_QA_CARD",
+          "target_id": "qa_latency",
+          "confidence": 1,
+          "matched_pattern": "¿Cuál es la latencia real?",
+          "source": "question_pattern"
+        }
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "seg_002",
+        "text": "¿Cuánto cuesta el plan enterprise?",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 181.817238,
+      "audioOffsetMs": 100,
+      "sinceLastChunkSentMs": 0.043695000000013806,
+      "lexicalDurationMs": 0.4380179999999996,
+      "qaResult": {
+        "kind": "OFF_INVENTORY",
+        "publicScreenChange": false,
+        "resolution": "HUD_SUGGESTION",
+        "hudSuggestion": "Off-inventory question for \"Live Presenter — Demo Pitch (5 min)\": respond verbally or pick an approved card manually. Question: \"¿Cuánto cuesta el plan enterprise?\""
+      }
+    }
+  ],
+  "semanticDecisions": []
+}

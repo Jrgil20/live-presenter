@@ -1,6 +1,6 @@
 # Audio and Intelligence Provider Evaluation
 
-Source: Lane B D5 provider proposal (2026-12-16) and decision `D-06` in [`10-ai-usage.md`](./10-ai-usage.md). **Status:** Lane B working plan; candidates have not been benchmarked yet. No latency or accuracy numbers on this page are measured results. The shared wire contract is unchanged (`R-SC-01`–`R-SC-05`).
+Source: Lane B D5 provider proposal (2026-12-16) and decision `D-06` in [`10-ai-usage.md`](./10-ai-usage.md). **Status:** Lane B working plan; candidates have not been benchmarked against real cloud providers yet. Local simulated/loopback results below are labeled as harness/transport evidence, not provider benchmarks; vendor latency, WER and cost figures remain targets or `Pending`. The shared wire contract is unchanged (`R-SC-01`–`R-SC-05`).
 
 ## Candidate matrix for the MVP
 
@@ -8,9 +8,9 @@ Source: Lane B D5 provider proposal (2026-12-16) and decision `D-06` in [`10-ai-
 | --- | --- | --- | --- |
 | Capture | Web Audio API + `getUserMedia` | Two isolated roles: `mic_presenter` (near-field) and `mic_qa` (push-to-talk). PCM16 mono 16 kHz frames. `echoCancellation: true` and `noiseSuppression: true` mandatory (`R-AU-04`); no `sounddevice`/PortAudio or blocking queue. | Role-isolated capture abstractions ([`streams.ts`](../apps/lane-b/src/audio/streams.ts)) and injectable Web Audio / `MediaStream` bridge with downmix and drift-free resampling ([`web-audio-bridge.ts`](../apps/lane-b/src/audio/web-audio-bridge.ts)) implemented and tested with fakes; live browser microphone verification pending. |
 | VAD / segmentation | Silero VAD (candidate) | Replaceable local VAD behind the segmentation interface; emit `LISTENING` with `rms_level` (`R-AU-06`); short overlapping windows and bounded `drop-oldest` buffer; no 20 s chunks or 0.8 s timeout (`D-06`). | Pure TypeScript RMS VAD/segmenter implemented with 20 ms frames, 320 ms windows / 160 ms overlap, 240 ms silence timeout and 4 s max segment; Silero adapter pending. |
-| Transcription | AssemblyAI STT 3.7 Realtime variants + Deepgram Nova-3 `language=multi` (A/B candidates, `D-07`) | Streaming multilingual provider behind `AsrProvider`; receives `domain_context`, `glossary_bias` and `languageHint` (`"es" \| "en" \| "auto"`, default `"auto"`); partial/final frames share `segment_id`; Spanish/English code-switching supported; never force `language="es"` (`R-AU-05`, `D-02`). | `SimulatedAsrProvider`, `AssemblyAiAsrProvider`, `DeepgramAsrProvider`, `onStatus` → `RouterEngine` safe-hold, and PCM16 WAV replay harness implemented and tested with fakes; live 3-take benchmark and `D-07` confirmation pending master WAVs and env API keys. |
+| Transcription | AssemblyAI STT 3.7 Realtime variants + Deepgram Nova-3 `language=multi` (A/B candidates, `D-07`) | Streaming multilingual provider behind `AsrProvider`; receives `domain_context`, `glossary_bias` and `languageHint` (`"es" \| "en" \| "auto"`, default `"auto"`); partial/final frames share `segment_id`; Spanish/English code-switching supported; never force `language="es"` (`R-AU-05`, `D-02`). | `SimulatedAsrProvider`, `AssemblyAiAsrProvider`, `DeepgramAsrProvider`, `onStatus` → `RouterEngine` safe-hold, and PCM16 WAV replay harness implemented and tested with fakes; local simulated replay/preflight evidence recorded 2026-12-16; live 3-take benchmark and `D-07` confirmation pending master WAVs and env API keys. |
 | Fast lexical lane | Exact phrase/keyword matching + negation/polarity filter | Runs over partial transcripts (`R-RT-01`); preloads candidates for Accept-to-Advance instead of forcing transitions (`R-RT-09`); explicit `UNDO_LAST_TRANSITION` executes immediately. | Labeled corpus ([`labeled-corpus.ts`](../apps/lane-b/src/router/labeled-corpus.ts)), hardened lexical polarity/deferral/quote/rhetorical filters, partial deduplication, partial UNDO deferral, and isolated `mic_qa` → `qa_bank` router ([`qa-router.ts`](../apps/lane-b/src/router/qa-router.ts)) implemented. |
-| Semantic lane | Lightweight model with structured JSON output | Provider-agnostic `RouterProvider` (`R-RT-10`); explicit `HOLD`/`UNKNOWN` abstention (`R-RT-02`); no fixed pure-cosine threshold decisions (`R-RT-03`); provider errors/timeouts fail safe to `HOLD`. | `RouterProvider` port, JSON decision validator, sliding window, `RouterEngine`, `UtteranceArbitrator` (B6), `TransitionTrace` (`R-SC-06`), and cloud/SLM adapters (`AnthropicJsonTransport`, `OpenAiCompatibleJsonTransport`, `CloudSemanticRouterProvider`, `CloudQaSemanticMatcher`) implemented and tested with injected HTTP fakes; live API benchmark pending env keys. |
+| Semantic lane | Lightweight model with structured JSON output | Provider-agnostic `RouterProvider` (`R-RT-10`); explicit `HOLD`/`UNKNOWN` abstention (`R-RT-02`); no fixed pure-cosine threshold decisions (`R-RT-03`); provider errors/timeouts fail safe to `HOLD`. | `RouterProvider` port, JSON decision validator, sliding window, `RouterEngine`, `UtteranceArbitrator` (B6), `TransitionTrace` (`R-SC-06`), and cloud/SLM adapters (`AnthropicJsonTransport`, `OpenAiCompatibleJsonTransport`, `CloudSemanticRouterProvider`, `CloudQaSemanticMatcher`) implemented and tested with injected HTTP fakes; local loopback transport/fail-safe probe recorded 2026-12-16; live API validation pending env keys. |
 | Inventory | In-memory JSON whitelist | Only the approved manifest (`R-CI-02`); whitelist every target and step index before dispatch (`R-CI-03`); no vector database in the MVP for 4 nodes + 3 Q&A cards. | Whitelist, `ActiveStateSyncTracker`, `RouterEngine`/`QaRouter` whitelist gates and `TransitionTrace` whitelist enforcement implemented. |
 | Local alternative | Whisper / `faster-whisper` adapter (optional) | Not the primary live ASR; optional adapter only with short overlapping windows, domain prompt and measured latency before claiming results. The old `faster-whisper small` batch PoC is not the live primary (`D-06`). | Pure-TS `LocalWhisperAsrProvider` port ([`local-whisper-asr-provider.ts`](../apps/lane-b/src/asr/local-whisper-asr-provider.ts)) implemented with VAD-gated short overlapping windows, `DropOldestBuffer` and domain prompt; external Python/GPU `faster-whisper` inference worker is not integrated locally and remains pending benchmark. |
 
@@ -36,7 +36,7 @@ Compare candidates using the **same bilingual recordings** before selecting an M
 - Audio/ASR foundations: `SimulatedAsrProvider`, PCM framing, downmix and drift-free resampling (`StatefulLinearResampler`), injectable Web Audio / `MediaStream` bridge (`createDualRoleMediaCapture`, `createBrowserWebAudioTapFactory`) with mandatory `echoCancellation`/`noiseSuppression` and `manual_hud_only` Q&A fallback, pure TS VAD/segmenter, bounded drop-oldest queue, role-isolated capture with PTT, and manifest-to-ASR bias/language propagation.
 - Streaming, local and proxy ASR transport: `AssemblyAiAsrProvider`, `DeepgramAsrProvider`, pure-TS `LocalWhisperAsrProvider`, server-side header-authenticated `createNodeAsrSocketFactory()` (zero-dependency RFC 6455 over `node:http`/`node:https`), and localhost `createLaneBWsServer()` (`pnpm --filter @live-presenter/lane-b proxy`) exposing `/ws/asr-proxy`, `/ws/session` (contract `0.2.0`), `/health` and `/trace` with origin checks and keys isolated on the server. Provider `degraded` status is wired via `RouterEngine.bindAsrProvider` to safe-hold mode (`R-AU-07`, `R-RT-10`).
 - Router stability, cloud semantic adapters, Q&A and trace: B1 labeled corpus, hardened lexical filters, per-segment partial deduplication and retraction, isolated `mic_qa` → `qa_bank` `QaRouter` (`R-CI-04`), `CloudSemanticRouterProvider` and `CloudQaSemanticMatcher` over `AnthropicJsonTransport` (`/v1/messages`) and `OpenAiCompatibleJsonTransport` (`/chat/completions`) with env factory (`createCloudRouterProviderFromEnv`), `RouterEngine`, `UtteranceArbitrator` (B6) and chronological `TransitionTrace` (`R-SC-06`).
-- Bilingual replay harness (`D-07`): zero-dependency PCM16 mono 16 kHz WAV codec (`wav.ts`), paced `1.0×` replay runner with injectable `ReplayClock` and separated ASR / lexical / semantic clocks (`replay-harness.ts`), and CLI (`pnpm --filter @live-presenter/lane-b replay`). Smoke-tested offline; live provider benchmark runs remain 0 until master WAVs and env API keys are supplied.
+- Bilingual replay harness (`D-07`): zero-dependency PCM16 mono 16 kHz WAV codec (`wav.ts`), paced `1.0×` replay runner with injectable `ReplayClock` and separated ASR / lexical / semantic clocks (`replay-harness.ts`), and CLI (`pnpm --filter @live-presenter/lane-b replay`) with preflight warning gate (`--preflight-only`, `--allow-warnings`) and Markdown output (`--markdown-out`). Smoke-tested offline and validated locally with simulated fixtures on 2026-12-16; live provider benchmark runs remain 0 until master WAVs and env API keys are supplied.
 
 ## Verified ASR audit update (2026-12-16)
 
@@ -52,7 +52,7 @@ Official documentation consulted on 2026-12-16:
 2. **Partials are not telemetry-only:** `R-RT-01` explicitly runs the lexical lane over partial transcripts, and latency masking expects private `ANTICIPATING` feedback before the final transcript. Allowed safe design: partials may preload/show private candidates, but they must not directly commit a public transition; require final stability plus polarity/negation filtering and Accept-to-Advance confirmation (`R-RT-06`, `R-RT-09`).
 3. **Current `AsrProvider` surface:** the repository interface in [`apps/lane-b/src/asr/asr-provider.ts`](../apps/lane-b/src/asr/asr-provider.ts) exposes `start(options)`, `stop()`, `pushAudioChunk(chunk)`, `onTranscript(listener)`, `onStatus(listener)` and optional `updateBias(update)`. Provider `degraded` status now drives `RouterEngine` safe-hold mode without changing the shared wire schema. There is no `packages/contracts` package yet (only a workspace placeholder); the normative contract remains [`schemas/`](../schemas/README.md) and [`docs/03-data-contracts.md`](./03-data-contracts.md).
 4. **Decision ledger:** `D-06` is already approved in [`10-ai-usage.md`](./10-ai-usage.md). A change of primary provider candidate should be recorded as a new proposed decision (`D-07`), not by overwriting `D-06`, and becomes default only after the local recordings benchmark and joint confirmation.
-5. **Evidence status:** zero local provider runs have been executed so far; all latency/WER/false-positive fields remain pending measurement. Do not treat vendor or third-party figures as Live Presenter benchmarks.
+5. **Evidence status:** zero real cloud provider runs have been executed so far; WER, precision/recall, false-positive and cost fields remain pending measurement. Local simulated WAV replay and local loopback semantic transport probes are recorded separately below as harness/contract validation, not provider benchmarks. Do not treat vendor or third-party figures as Live Presenter benchmarks.
 6. **Security:** API keys remain server-side (`process.env.*`); browser sessions should receive short-lived tokens or use a backend proxy. Never expose provider keys through `VITE_*`/`NEXT_PUBLIC_*` variables.
 
 ## ASR provider audit matrix (documented 2026-12-16)
@@ -122,6 +122,99 @@ DEEPGRAM_API_KEY="$DEEPGRAM_API_KEY" pnpm --filter @live-presenter/lane-b replay
 
 For the isolated `mic_qa` track in Take 3, pass `--role mic_qa --wav take3-qa.wav`.
 
+The replay CLI now runs `preflightWavBuffer` on every WAV before reading provider credentials or starting a replay. `--preflight-only` validates inputs without replaying; silent/clipping warnings abort the run unless the operator confirms the recording and passes `--allow-warnings`. `--markdown-out <path>` writes the `formatReplayEvidenceMarkdown` table from the generated reports.
+
+### Local validation evidence (2026-12-16, local-only run)
+
+The master WAV files (`take1.wav`, `take2.wav`, `take3.wav`, `take3-qa.wav`) were absent from the workspace and `ASSEMBLYAI_API_KEY` / `DEEPGRAM_API_KEY` were empty. Per maintainer instruction, no real API calls were made and validation stayed local. The replay harness was exercised end-to-end with temporary synthetic PCM16 mono 16 kHz tone fixtures (500 ms each, never committed) and `SimulatedAsrProvider`; these runs validate the preflight gate, replay CLI, evidence formatter and `mic_qa` role isolation only. They are **not** an AssemblyAI or Deepgram benchmark; `D-07` stays **Proposed** and the real-provider benchmark remains pending.
+
+Commands executed from the repository root (pnpm runs the replay script with `apps/lane-b` as cwd; the CLI was actually invoked from a temporary fixture directory with relative `take*.wav` names so the stored take labels stay relative; `<fixture-dir>` holds temporary synthetic WAVs, never committed):
+
+```bash
+pnpm --filter @live-presenter/lane-b replay -- --smoke --format console
+
+# Preflight only (no provider credentials needed):
+pnpm --filter @live-presenter/lane-b replay -- \
+  --wav <fixture-dir>/take1.wav --wav <fixture-dir>/take2.wav \
+  --wav <fixture-dir>/take3.wav --wav <fixture-dir>/take3-qa.wav \
+  --preflight-only --format both --out evidence/2026-12-16-d07-local-preflight.json
+
+# Local simulated presenter replay:
+pnpm --filter @live-presenter/lane-b replay -- --provider simulated \
+  --wav <fixture-dir>/take1.wav --wav <fixture-dir>/take2.wav --wav <fixture-dir>/take3.wav \
+  --pacing 1.0 --format both --out evidence/2026-12-16-d07-local-presenter.json
+
+# Local simulated mic_qa replay:
+pnpm --filter @live-presenter/lane-b replay -- --provider simulated --role mic_qa \
+  --wav <fixture-dir>/take3-qa.wav --pacing 1.0 --format both \
+  --out evidence/2026-12-16-d07-local-qa.json
+```
+
+**Preflight results (synthetic 500 ms tones; evidence `apps/lane-b/evidence/2026-12-16-d07-local-preflight.json`):**
+
+| Take | Duration | Rate / channels | Average RMS | Peak RMS | Peak amplitude | Clipped samples | Warnings |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `take1.wav` | 500 ms | 16 kHz mono | 0.1768 | 0.1783 | 0.2500 | 0 | none |
+| `take2.wav` | 500 ms | 16 kHz mono | 0.1768 | 0.1768 | 0.2500 | 0 | none |
+| `take3.wav` | 500 ms | 16 kHz mono | 0.1768 | 0.1777 | 0.2500 | 0 | none |
+| `take3-qa.wav` | 500 ms | 16 kHz mono | 0.1768 | 0.1773 | 0.2500 | 0 | none |
+
+**Smoke (offline; evidence `apps/lane-b/evidence/2026-12-16-d07-local-smoke.txt`):** `provider=simulated-smoke`, 500 ms audio, 10 chunks at 1× pacing; ASR partials=4 finals=3 segments=3 retractions=0 latePartials=0 degraded=0; lexical/QA evals=7 preloads=1 undos=1 holds=5; semantic evals=0.
+
+**Local simulated replay table (generated with `formatReplayEvidenceMarkdown` from `apps/lane-b/evidence/2026-12-16-d07-local-presenter.json` and `apps/lane-b/evidence/2026-12-16-d07-local-qa.json`; saved at `apps/lane-b/evidence/2026-12-16-d07-local-evidence.md`):**
+
+```text
+Evidence generated from `runWavReplay` reports (D-07). Unmeasured metrics stay `Pending`; latency values are measured replay timings, not vendor claims.
+
+| Mandatory metric | Operational definition | simulated | simulated (mic_qa) |
+| --- | --- | --- | --- |
+| Trigger precision / recall | Positive manifest trigger phrases (Take 1) | Pending | Pending |
+| False positives on traps | Negations, rhetorical/partial traps (Take 3) | Pending | Pending |
+| Glossary WER | Error on `glossary_bias` terms and polysemy (Take 2) | Pending | Pending |
+| Code-switching WER | Error on Spanish/English mixed segments (Take 2) | Pending | Pending |
+| Partial→final stability | Retraction rate and same `segment_id` continuity | 0/9 segments retracted (0%), late partials: 0, partials: 12, finals: 9 | 0/2 segments retracted (0%), late partials: 0, partials: 0, finals: 2 |
+| ASR partial latency p50/p95 | Audio word end → first partial | p50 0.015 ms / p95 0.167 ms (n=12) | Pending |
+| ASR final latency p50/p95 | Speech end → final event | p50 0.017 ms / p95 0.021 ms (n=9) | p50 0.044 ms / p95 0.162 ms (n=2) |
+| Projected cost/hour | Measured stream time + provider add-ons | Pending | Pending |
+| Fail-safe to `HOLD` | Network cut / 429 / timeout > 3 s keeps manual controls active | Pending | Pending |
+
+### Replay harness summary
+
+| Replay harness metric | simulated | simulated (mic_qa) |
+| --- | --- | --- |
+| Reports / takes | 3 (take1.wav, take2.wav, take3.wav) | 1 (take3-qa.wav) |
+| Audio replayed | 1500 ms, 30 chunks | 500 ms, 10 chunks |
+| ASR frames / segments | partials=12, finals=9, segments=9, retractions=0, latePartials=0, degraded=0 | partials=0, finals=2, segments=2, retractions=0, latePartials=0, degraded=0 |
+| ASR delivery latency p50/p95 | p50 0.017 ms / p95 0.047 ms (n=21) | p50 0.044 ms / p95 0.162 ms (n=2) |
+| Lexical/QA clock | evaluations=21, preloads=3, undos=3, holds=15, qaPreloads=0, qaOffInventory=0, processing=p50 0.194 ms / p95 0.504 ms (n=21) | evaluations=2, preloads=0, undos=0, holds=0, qaPreloads=1, qaOffInventory=1, processing=p50 0.438 ms / p95 0.86 ms (n=2) |
+| Semantic clock | evaluations=0, preloads=0, holds=0, unknowns=0, processing=Pending | evaluations=0, preloads=0, holds=0, unknowns=0, processing=Pending |
+```
+
+Mandatory provider-quality rows (WER, precision/recall, false positives, cost/hour) remain `Pending` because there are no master recordings, labels or real provider runs. Local latency values above come from the simulated provider and local clock; they are not vendor measurements and must not be compared with vendor claims.
+
+### Local semantic router loopback probe (2026-12-16)
+
+No semantic router credentials (`ANTHROPIC_API_KEY`, `ROUTER_API_KEY`, `OPENAI_API_KEY`) and no `ROUTER_PROVIDER` were configured, and no local LLM model was available. Per maintainer instruction, validation stayed local:
+
+```bash
+pnpm --filter @live-presenter/lane-b router-probe -- \
+  --out evidence/2026-12-16-semantic-router-local-probe.json
+```
+
+The probe starts a scripted OpenAI-compatible fixture server on `127.0.0.1` (ephemeral port; recorded endpoint `http://127.0.0.1:39451/v1`), sets local process env (`ROUTER_PROVIDER=openai-compatible`, `ROUTER_MODEL=local-fixture-router`, `ROUTER_BASE_URL=http://127.0.0.1:39451/v1`, local placeholder key configured), then calls `createCloudRouterProviderFromEnv(process.env)` and drives `RouterEngine.evaluateSemantic` / `CloudSemanticRouterProvider` through real `fetch` over loopback (no fetch mocks, no external network, no real keys). Evidence: `apps/lane-b/evidence/2026-12-16-semantic-router-local-probe.json` (`generated_at` `2026-12-17T00:43:31.498Z`).
+
+| Check | Input / condition | Observed result | Measured latency | Passed |
+| --- | --- | --- | --- | --- |
+| Env factory (clean process env) | `createCloudRouterProviderFromEnv(process.env)` before local config | `undefined` (no provider configured) | — | yes |
+| Env factory (local config) | `createCloudRouterProviderFromEnv(process.env)` with local OpenAI-compatible env | defined `CloudSemanticRouterProvider` (`openai-compatible`) | — | yes |
+| Paraphrase preload | `"revisemos las cifras de rendimiento y presupuesto de latencia"` | `PRELOAD` `GOTO_NODE` `node_metrics` confidence `0.86` (`source: semantic`) | 31.167 ms | yes |
+| Negation / trap | `"hoy no vamos a entrar en métricas de costos"` | `HOLD` semantic `NEGATED_OR_DEFERRED` | 4.011 ms | yes |
+| Ambiguous phrase | `"tal vez veamos algo después"` | `HOLD` semantic `AMBIGUOUS` | 2.413 ms | yes |
+| Fail-safe on HTTP error | `"produce un error local controlado"` → local HTTP 500 | `HOLD` semantic `PROVIDER_ERROR` | 2.042 ms | yes |
+| Fail-safe on timeout | `"produce un timeout local controlado"` with 250 ms `RouterEngine` timeout | `HOLD` semantic `PROVIDER_TIMEOUT` | 261.712 ms | yes |
+
+**Caveat:** the fixture server returns scripted JSON decisions; it is not a real LLM or cloud provider. These measurements verify the env factory, loopback HTTP transport, JSON parsing/confidence/whitelist integration and bounded timeout/error fail-safe only. Live semantic `RouterProvider` validation with real credentials remains **Pending** (no real keys used); no human decision is closed by this probe.
+
 ### Proposed decision for D-07 (pending benchmark)
 
 Evaluate **AssemblyAI `assemblyai-stt-3-7-realtime`** and **AssemblyAI `assemblyai-stt-3-7-realtime-agent`** against **Deepgram `nova-3` (`language=multi`)** on the same three bilingual recordings, with the local **`faster-whisper`** adapter kept optional/offline-only. Score in this order: zero false positives on trap utterances, glossary/code-switch WER, partial→final stability, then measured p95 latency and cost. Route provider errors/timeouts to safe `HOLD` with manual controls active. Keep partials available for private preloading (`R-RT-01`), never as direct public commits; require final stability + polarity filter + Accept-to-Advance (`R-RT-06`, `R-RT-09`).
@@ -129,6 +222,6 @@ Evaluate **AssemblyAI `assemblyai-stt-3-7-realtime`** and **AssemblyAI `assembly
 ## Remaining work for this module
 
 1. Record the three bilingual master takes (`take1.wav`, `take2.wav`, `take3.wav`) and run the replay commands above against AssemblyAI and Deepgram with env API keys; fill the evidence table before closing `D-07`.
-2. Validate live browser `getUserMedia` + Web Audio capture on physical presenter/Q&A microphones against `pnpm --filter @live-presenter/lane-b proxy`, and exercise live cloud `RouterProvider` calls with env keys (`ANTHROPIC_API_KEY` or `ROUTER_API_KEY`/`OPENAI_API_KEY`).
+2. Validate live browser `getUserMedia` + Web Audio capture on physical presenter/Q&A microphones against `pnpm --filter @live-presenter/lane-b proxy`, and exercise live cloud `RouterProvider` calls with env keys (`ANTHROPIC_API_KEY` or `ROUTER_API_KEY`/`OPENAI_API_KEY`). Local loopback env/transport/fail-safe probe recorded 2026-12-16; real provider validation still pending.
 3. Connect an external local `faster-whisper` GPU worker behind `WhisperWindowTranscriber` if offline venue support is prioritized, and measure real latency before claiming benchmarks.
 4. End-to-end WebSocket integration and interruption rehearsal with Lane A once `apps/lane-a` is scaffolded (keeping shared contract `0.2.0` unchanged unless jointly extended under `D3`).
