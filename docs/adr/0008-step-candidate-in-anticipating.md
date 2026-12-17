@@ -48,7 +48,7 @@ All in one commit, as `R-SC-02` requires.
 | Owner | File | Change |
 | --- | --- | --- |
 | Both | `schemas/ws-events.schema.json`, `examples/ws-events.example.json`, `docs/03-data-contracts.md` | Optional field, example and version |
-| Jesús | `apps/lane-b/src/contracts/events.ts`, `apps/lane-b/src/server/lane-b-ws-server.ts` | Type, and send step candidates from the lexical and semantic lanes |
+| Jesús | `packages/contracts/src/events.ts`, `apps/lane-b/src/server/lane-b-ws-server.ts` | Shared event type (`D-04`), and send step candidates from the lexical and semantic lanes |
 | Jean | `apps/lane-a/src/live/inbound.ts`, `apps/lane-a/src/app/hud-controller.ts` | Accept the field and turn it into a step suggestion |
 
 ## Evidence
