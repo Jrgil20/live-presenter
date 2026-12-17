@@ -12,6 +12,7 @@ import { samplesForDurationMs } from "../audio/pcm.js";
 import type { AudioRole } from "../audio/streams.js";
 import { encodeWavPcm16Mono } from "../audio/wav.js";
 import type { Manifest } from "../contracts/manifest.js";
+import { createNodeAsrSocketFactory } from "../server/node-asr-socket.js";
 import {
   DEFAULT_REPLAY_CHUNK_MS,
   DEFAULT_REPLAY_PACING,
@@ -152,7 +153,8 @@ function createProviderFromEnv(args: CliArgs): { provider: AsrProvider; label: s
       provider: new AssemblyAiAsrProvider({
         apiKey,
         speechModel,
-        authMode: "query"
+        authMode: "header",
+        socketFactory: createNodeAsrSocketFactory()
       })
     };
   }
@@ -167,7 +169,8 @@ function createProviderFromEnv(args: CliArgs): { provider: AsrProvider; label: s
     provider: new DeepgramAsrProvider({
       apiKey,
       model,
-      authMode: "subprotocol"
+      authMode: "header",
+      socketFactory: createNodeAsrSocketFactory()
     })
   };
 }
