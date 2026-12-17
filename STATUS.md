@@ -16,7 +16,7 @@ The specification, contracts and the first slices of both lanes exist. The lanes
   - `AsrProvider` port with `SimulatedAsrProvider`, `AssemblyAiAsrProvider`, `DeepgramAsrProvider`, optional pure-TS `LocalWhisperAsrProvider`, server-side header-authenticated `createNodeAsrSocketFactory()` and localhost `createLaneBWsServer()` (`/ws/asr-proxy`, `/ws/session`, `/health`, `/trace`); ASR `degraded` status wired to `RouterEngine` safe-hold mode (`R-AU-07`, `R-RT-10`).
   - B1 labeled corpus, hardened lexical matcher, partial deduplication and retraction, isolated `mic_qa` → `qa_bank` `QaRouter` (`R-CI-04`), cloud/SLM `RouterProvider` and `QaSemanticMatcher` adapters (`AnthropicJsonTransport`, `OpenAiCompatibleJsonTransport`), `RouterEngine`, `UtteranceArbitrator` (B6) and chronological `TransitionTrace` (`R-SC-06`).
 - Reference manifest with 4 nodes + 3 Q&A cards and an event sequence example (`examples/`).
-- Lane A stage and HUD (`apps/lane-a`), specified in [`odd/tasks/lane-a-stage-hud.md`](./odd/tasks/lane-a-stage-hud.md).
+- Lane A stage and HUD (`apps/lane-a`) with 15 stage templates, specified in [`odd/tasks/lane-a-stage-hud.md`](./odd/tasks/lane-a-stage-hud.md).
 - Zero-dependency contract validation (`scripts/check_contracts.py`) and Lane B typecheck/tests.
 
 ## Next step

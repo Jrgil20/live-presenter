@@ -71,6 +71,7 @@ export type LinkStatus = "offline" | "connecting" | "online";
 export type StageMessage =
   | { kind: "view"; view: ConfirmedView }
   | { kind: "pulse"; level: number }
+  | { kind: "template"; id: string }
   | { kind: "request_view" };
 
 export interface HudActions {
@@ -79,4 +80,5 @@ export interface HudActions {
   cancelProposal(): void;
   setMode(mode: Mode): void;
   simulate(scenarioId: string): void;
+  setTemplate(id: string): void;
 }

@@ -1,9 +1,11 @@
-import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { Manifest, ManifestNode, ManifestStep } from "../contracts";
 import { QaCardContent, StepContent } from "../inventory/content";
 import { COUNTDOWN_MS } from "../live/proposals";
 import type { HudActions, Intent, LinkStatus, Mode, Proposal, Session, TranscriptSegment } from "../types";
 import "./hud.css";
+
+const TemplatePicker = lazy(() => import("./TemplatePicker"));
 
 export interface HudProps {
   manifest: Manifest;
@@ -15,6 +17,7 @@ export interface HudProps {
   link: LinkStatus;
   /** Last rejected or ignored input, in Spanish. */
   notice: string | null;
+  templateId: string | null;
   scenarios: { id: string; label: string }[];
   actions: HudActions;
 }
@@ -103,7 +106,8 @@ function describe(proposal: Proposal, manifest: Manifest): string {
   return `Revelar ${step ? stepName(step) : `paso ${i.stepIndex + 1}`}`;
 }
 
-export function Hud({ manifest, session, proposal, mode, segments, listening, link, notice, scenarios, actions }: HudProps) {
+export function Hud({ manifest, session, proposal, mode, segments, listening, link, notice, templateId, scenarios, actions }: HudProps) {
+  const [picking, setPicking] = useState(false);
   const { view, history } = session;
   const send = (intent: Intent) => press(() => actions.intent(intent));
   const node: ManifestNode | undefined = manifest.nodes.find((n) => n.topic_id === view.nodeId);
@@ -285,6 +289,9 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
           <p className="muted">Guiado: el siguiente punto avanza solo tras una cuenta atrás de 400 ms que puedes cancelar.</p>
           <h2 className="rehearsal">Ensayo</h2>
           <div className="row">
+            <button type="button" className="secondary" onClick={() => setPicking(true)}>
+              Plantillas
+            </button>
             {scenarios.map((s) => (
               <button key={s.id} type="button" className="secondary" onClick={press(() => actions.simulate(s.id))}>
                 {s.label}
@@ -294,6 +301,11 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
         </section>
         </div>
       </main>
+      {picking && (
+        <Suspense fallback={null}>
+          <TemplatePicker current={templateId} choose={actions.setTemplate} close={() => setPicking(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

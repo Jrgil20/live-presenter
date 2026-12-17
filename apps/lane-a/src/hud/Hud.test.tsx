@@ -20,7 +20,7 @@ const session = (v: Partial<ConfirmedView> = {}, history: Session["history"] = [
   view: view(v), history, blacklist: null, cooldownUntil: 0, trace: []
 });
 const actions = (): HudActions => ({
-  intent: vi.fn(), acceptProposal: vi.fn(), cancelProposal: vi.fn(), setMode: vi.fn(), simulate: vi.fn()
+  intent: vi.fn(), acceptProposal: vi.fn(), cancelProposal: vi.fn(), setMode: vi.fn(), simulate: vi.fn(), setTemplate: vi.fn()
 });
 const proposal = (over: Partial<Proposal> = {}): Proposal => ({
   id: "p1", intent: { type: "goto", nodeId: "node_metrics" }, confidence: 0.82, stateVersion: 1, countdownEndsAt: null, ...over
@@ -30,7 +30,7 @@ function setup(over: Partial<HudProps> = {}) {
   const a = actions();
   const props: HudProps = {
     manifest, session: session(), proposal: null, mode: "copilot", segments: [], listening: false,
-    link: "online", notice: null, scenarios: [{ id: "s1", label: "Salto a métricas" }], actions: a, ...over
+    link: "online", notice: null, templateId: null, scenarios: [{ id: "s1", label: "Salto a métricas" }], actions: a, ...over
   };
   render(<Hud {...props} />);
   return a;
@@ -257,7 +257,7 @@ describe("Mode and rehearsal", () => {
   it("replaces the confirm button when the suggestion changes, so a click in progress cannot accept the new one", () => {
     const props = {
       manifest, session: session(), mode: "copilot" as const, segments: [], listening: false, link: "online" as const,
-      notice: null, scenarios: [], actions: actions()
+      notice: null, templateId: null, scenarios: [], actions: actions()
     };
     const { rerender } = render(<Hud {...props} proposal={proposal()} />);
     const before = btn(/Confirmar/);
