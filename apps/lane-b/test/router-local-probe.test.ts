@@ -34,6 +34,7 @@ test("local semantic router loopback probe verifies env factory, fixed decisions
     assert.equal(evidence.environment_probe.router_model, LOCAL_FIXTURE_MODEL);
     assert.match(evidence.environment_probe.router_base_url, /^http:\/\/127\.0\.0\.1:\d+\/v1$/);
     assert.equal(evidence.environment_probe.router_api_key_configured, true);
+    assert.equal(evidence.environment_probe.router_api_key_env, "ROUTER_API_KEY");
 
     assert.equal(evidence.probes.length, LOCAL_ROUTER_PROBE_UTTERANCES.length);
     for (const probe of evidence.probes) {
@@ -85,6 +86,51 @@ test("local semantic router loopback probe verifies env factory, fixed decisions
         ROUTER_API_KEY: process.env.ROUTER_API_KEY,
         ROUTER_MODEL: process.env.ROUTER_MODEL,
         ROUTER_BASE_URL: process.env.ROUTER_BASE_URL
+      },
+      envBefore
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("local semantic router loopback probe supports ROUTER_PROVIDER=gemini with GEMINI_API_KEY", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "lane-b-gemini-probe-"));
+  const outPath = join(dir, "gemini-probe.json");
+  const envBefore = {
+    ROUTER_PROVIDER: process.env.ROUTER_PROVIDER,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    GOOGLE_API_KEY: process.env.GOOGLE_API_KEY
+  };
+  try {
+    const { evidence, allPassed } = await runRouterProbe({
+      outPath,
+      timeoutMs: 120,
+      providerMode: "gemini"
+    });
+    assert.equal(allPassed, true);
+    assert.equal(evidence.environment_probe.provider_from_process_env_with_local_config, "defined");
+    assert.equal(evidence.environment_probe.router_provider, "gemini");
+    assert.equal(evidence.environment_probe.router_model, LOCAL_FIXTURE_MODEL);
+    assert.match(evidence.environment_probe.router_base_url, /^http:\/\/127\.0\.0\.1:\d+\/v1$/);
+    assert.equal(evidence.environment_probe.router_api_key_configured, true);
+    assert.equal(evidence.environment_probe.router_api_key_env, "GEMINI_API_KEY");
+    assert.equal(evidence.probes.length, LOCAL_ROUTER_PROBE_UTTERANCES.length);
+    assert.ok(evidence.probes.every((probe) => probe.passed));
+    assert.ok(evidence.fail_safe.every((failure) => failure.passed));
+    const paraphrase = evidence.probes.find((probe) => probe.id === "paraphrase");
+    assert.equal(paraphrase?.result.kind, "PRELOAD");
+    assert.equal(paraphrase?.result.candidate.action, "GOTO_NODE");
+    assert.equal(paraphrase?.result.candidate.target_id, "node_metrics");
+    const persisted = JSON.parse(readFileSync(outPath, "utf8")) as {
+      environment_probe: { router_provider: string };
+    };
+    assert.equal(persisted.environment_probe.router_provider, "gemini");
+    assert.deepEqual(
+      {
+        ROUTER_PROVIDER: process.env.ROUTER_PROVIDER,
+        GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+        GOOGLE_API_KEY: process.env.GOOGLE_API_KEY
       },
       envBefore
     );

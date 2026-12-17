@@ -200,3 +200,77 @@ test("createCloudRouterProviderFromEnv resolves env config without hardcoding ke
     /Unsupported ROUTER_PROVIDER/
   );
 });
+
+test("createCloudRouterProviderFromEnv configures Gemini via the official OpenAI-compatible endpoint", async () => {
+  const manifest = loadExampleManifest();
+  const whitelist = createWhitelist(manifest);
+  const engine = new RouterEngine(manifest, whitelist, { now: () => 0 });
+  engine.applyActiveStateSync(
+    {
+      type: "ACTIVE_STATE_SYNC",
+      state_version: 1,
+      active_node_id: "node_arch",
+      active_step_index: 0,
+      pinned: false
+    },
+    0
+  );
+
+  let capturedUrl = "";
+  let capturedAuth = "";
+  let capturedBody: Record<string, unknown> = {};
+  const fakeFetch: FetchLike = async (input, init) => {
+    capturedUrl = String(input);
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    capturedAuth = headers.authorization ?? "";
+    capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  decision: "ADVANCE_NODE",
+                  target_id: "node_metrics",
+                  confidence: 0.86
+                })
+              }
+            }
+          ]
+        };
+      },
+      async text() {
+        return "";
+      }
+    };
+  };
+
+  const provider = createCloudRouterProviderFromEnv(
+    { ROUTER_PROVIDER: "gemini", GEMINI_API_KEY: "gemini-test-key" },
+    fakeFetch
+  );
+  if (provider === undefined) {
+    throw new Error("Expected Gemini provider to be configured");
+  }
+  const result = await engine.evaluateSemantic(provider, ["revisemos cifras y latencia"], { atMs: 0 });
+  assert.equal(capturedUrl, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+  assert.equal(capturedAuth, "Bearer gemini-test-key");
+  assert.equal(capturedBody.model, "gemini-4-hydrogen");
+  assert.equal(capturedBody.temperature, 0);
+  assert.equal(result.kind, "PRELOAD");
+  assert.equal(result.candidate.action, "GOTO_NODE");
+  assert.equal(result.candidate.target_id, "node_metrics");
+
+  assert.ok(
+    createCloudRouterProviderFromEnv({ ROUTER_PROVIDER: "google", GOOGLE_API_KEY: "google-test-key" })
+  );
+  assert.throws(
+    () => createCloudRouterProviderFromEnv({ ROUTER_PROVIDER: "gemini" }),
+    /GEMINI_API_KEY/
+  );
+  // Gemini is explicit-only so an ambient GOOGLE_API_KEY cannot silently reroute the router.
+  assert.equal(createCloudRouterProviderFromEnv({ GEMINI_API_KEY: "gemini-test-key" }), undefined);
+});

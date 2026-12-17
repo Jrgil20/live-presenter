@@ -20,10 +20,13 @@ const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const DEFAULT_MANIFEST_PATH = resolve(REPO_ROOT, "examples/manifest.example.json");
 const DEFAULT_TIMEOUT_MS = 250;
 
+export type RouterProbeProviderMode = "openai-compatible" | "gemini";
+
 export interface RouterProbeOptions {
   readonly manifestPath?: string;
   readonly outPath?: string;
   readonly timeoutMs?: number;
+  readonly providerMode?: RouterProbeProviderMode;
 }
 
 export interface RouterProbeDecisionRecord {
@@ -54,10 +57,11 @@ export interface RouterProbeEvidence {
   readonly environment_probe: {
     readonly provider_from_process_env_before_local_config: "defined" | "undefined" | "error";
     readonly provider_from_process_env_with_local_config: "defined" | "undefined";
-    readonly router_provider: "openai-compatible";
+    readonly router_provider: RouterProbeProviderMode;
     readonly router_model: string;
     readonly router_base_url: string;
     readonly router_api_key_configured: boolean;
+    readonly router_api_key_env: "ROUTER_API_KEY" | "GEMINI_API_KEY";
   };
   readonly fixture_note: string;
   readonly probes: readonly RouterProbeDecisionRecord[];
@@ -99,6 +103,7 @@ export async function runRouterProbe(options: RouterProbeOptions = {}): Promise<
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Manifest;
   const whitelist = createWhitelist(manifest);
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const providerMode = options.providerMode ?? "openai-compatible";
 
   let baselineProviderState: "defined" | "undefined" | "error" = "error";
   try {
@@ -116,19 +121,29 @@ export async function runRouterProbe(options: RouterProbeOptions = {}): Promise<
     "ROUTER_MODEL",
     "ROUTER_BASE_URL",
     "ANTHROPIC_API_KEY",
-    "OPENAI_API_KEY"
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY"
   ] as const;
   for (const key of managedEnvKeys) {
     savedEnv.set(key, process.env[key]);
   }
 
   try {
-    process.env.ROUTER_PROVIDER = "openai-compatible";
-    process.env.ROUTER_API_KEY = LOCAL_FIXTURE_API_KEY;
-    process.env.ROUTER_MODEL = LOCAL_FIXTURE_MODEL;
     process.env.ROUTER_BASE_URL = server.baseUrl;
+    process.env.ROUTER_MODEL = LOCAL_FIXTURE_MODEL;
     delete process.env.ANTHROPIC_API_KEY;
     delete process.env.OPENAI_API_KEY;
+    delete process.env.GOOGLE_API_KEY;
+    if (providerMode === "gemini") {
+      process.env.ROUTER_PROVIDER = "gemini";
+      process.env.GEMINI_API_KEY = LOCAL_FIXTURE_API_KEY;
+      delete process.env.ROUTER_API_KEY;
+    } else {
+      process.env.ROUTER_PROVIDER = "openai-compatible";
+      process.env.ROUTER_API_KEY = LOCAL_FIXTURE_API_KEY;
+      delete process.env.GEMINI_API_KEY;
+    }
 
     const provider = createCloudRouterProviderFromEnv(process.env);
     if (provider === undefined) {
@@ -219,10 +234,11 @@ export async function runRouterProbe(options: RouterProbeOptions = {}): Promise<
       environment_probe: {
         provider_from_process_env_before_local_config: baselineProviderState,
         provider_from_process_env_with_local_config: "defined",
-        router_provider: "openai-compatible",
+        router_provider: providerMode,
         router_model: LOCAL_FIXTURE_MODEL,
         router_base_url: server.baseUrl,
-        router_api_key_configured: true
+        router_api_key_configured: true,
+        router_api_key_env: providerMode === "gemini" ? "GEMINI_API_KEY" : "ROUTER_API_KEY"
       },
       fixture_note:
         "Local 127.0.0.1 scripted OpenAI-compatible fixture server; no real LLM, cloud API or real credentials were used.",
@@ -255,16 +271,23 @@ interface ProbeCliArgs {
   readonly manifestPath?: string;
   readonly outPath?: string;
   readonly timeoutMs?: number;
+  readonly providerMode?: RouterProbeProviderMode;
 }
 
 function parseProbeArgs(argv: readonly string[]): ProbeCliArgs {
   let manifestPath: string | undefined;
   let outPath: string | undefined;
   let timeoutMs: number | undefined;
+  let providerMode: RouterProbeProviderMode | undefined;
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
     const next = argv[index + 1];
     if (flag === "--") {
+      continue;
+    }
+    if (flag === "--provider" && (next === "openai-compatible" || next === "gemini")) {
+      providerMode = next;
+      index += 1;
       continue;
     }
     if (flag === "--manifest" && next !== undefined) {
@@ -290,13 +313,19 @@ function parseProbeArgs(argv: readonly string[]): ProbeCliArgs {
   return {
     ...(manifestPath === undefined ? {} : { manifestPath }),
     ...(outPath === undefined ? {} : { outPath }),
-    ...(timeoutMs === undefined ? {} : { timeoutMs })
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    ...(providerMode === undefined ? {} : { providerMode })
   };
 }
 
 async function main(): Promise<void> {
   const args = parseProbeArgs(process.argv.slice(2));
-  const { evidence, allPassed } = await runRouterProbe(args);
+  const { evidence, allPassed } = await runRouterProbe({
+    ...(args.manifestPath === undefined ? {} : { manifestPath: args.manifestPath }),
+    ...(args.outPath === undefined ? {} : { outPath: args.outPath }),
+    ...(args.timeoutMs === undefined ? {} : { timeoutMs: args.timeoutMs }),
+    ...(args.providerMode === undefined ? {} : { providerMode: args.providerMode })
+  });
   console.log(JSON.stringify(evidence, null, 2));
   if (!allPassed) {
     console.error("[router-probe] One or more local probe expectations failed.");

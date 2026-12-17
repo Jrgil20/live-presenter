@@ -21,6 +21,10 @@ export const DEFAULT_ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1/messages
 export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-20250514";
 export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
 export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
+/** Official Gemini API OpenAI-compatibility endpoint (verified 2026-12-16). */
+export const DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+/** Model identifier shown in the official Gemini OpenAI-compatibility example (verified 2026-12-16). */
+export const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
 export const DEFAULT_ROUTER_MAX_TOKENS = 256;
 export const DEFAULT_MIN_REVEAL_STEP_CONFIDENCE = 0.62;
 export const DEFAULT_MIN_ADVANCE_NODE_CONFIDENCE = 0.78;
@@ -367,6 +371,21 @@ export function createJsonTransportFromEnv(
   const explicitProvider = env.ROUTER_PROVIDER?.trim().toLowerCase();
   const anthropicKey = env.ANTHROPIC_API_KEY?.trim();
   const openAiKey = (env.ROUTER_API_KEY ?? env.OPENAI_API_KEY)?.trim();
+  const geminiKey = (env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY)?.trim();
+
+  if (explicitProvider === "gemini" || explicitProvider === "google") {
+    if (!geminiKey) {
+      throw new Error(
+        "GEMINI_API_KEY or GOOGLE_API_KEY is required when ROUTER_PROVIDER=gemini"
+      );
+    }
+    return new OpenAiCompatibleJsonTransport({
+      apiKey: geminiKey,
+      model: env.ROUTER_MODEL ?? DEFAULT_GEMINI_MODEL,
+      baseUrl: env.ROUTER_BASE_URL ?? DEFAULT_GEMINI_BASE_URL,
+      ...(fetchFn === undefined ? {} : { fetchFn })
+    });
+  }
 
   if (explicitProvider === "anthropic" || (explicitProvider === undefined && anthropicKey)) {
     if (!anthropicKey) {

@@ -12,7 +12,7 @@ TypeScript strict, `pnpm` only, zero runtime npm dependencies.
 | --- | --- |
 | `contracts/` | Shared contract `0.2.0` TypeScript types for `WsEvent` and manifests (`R-SC-01`). |
 | `audio/` | PCM16 framing (`pcm.ts`), WAV codec (`wav.ts`), role-isolated channels and PTT (`streams.ts`), Web Audio bridge (`web-audio-bridge.ts`), VAD segmenter and audio/ASR pipeline. |
-| `asr/` | `AsrProvider` port, streaming transport helpers, simulated/AssemblyAI/Deepgram providers, `LocalWhisperAsrProvider` and `WhisperWindowTranscriber`. |
+| `asr/` | `AsrProvider` port, streaming transport helpers, simulated/AssemblyAI/Deepgram providers, `GoogleCloudSttV2AsrProvider` (injectable gRPC stream boundary), `LocalWhisperAsrProvider` and `WhisperWindowTranscriber`. |
 | `router/` | Lexical lane, labeled corpus, `RouterProvider` port, cloud JSON transports, router engine, Q&A router and utterance arbitrator. |
 | `state/` | `ActiveStateSyncTracker` for monotonically versioned Lane A snapshots. |
 | `trace/` | Chronological `TransitionTrace` for executed transitions (`R-SC-06`). |
@@ -28,7 +28,7 @@ TypeScript strict, `pnpm` only, zero runtime npm dependencies.
 | `typecheck` | `pnpm --filter @live-presenter/lane-b typecheck` | Strict TypeScript check with `tsc --noEmit`. |
 | `test` | `pnpm --filter @live-presenter/lane-b test` | Deterministic `node:test` suite via `tsx`. |
 | `replay` | `pnpm --filter @live-presenter/lane-b replay -- --smoke --format console` | Offline bilingual WAV replay harness (`run-replay-cli.ts`). Preflights every WAV before reading credentials (`--preflight-only` validates without replay; `--allow-warnings` requires explicit confirmation after silent/clipping warnings); `--markdown-out <path>` writes the D-07 evidence table. |
-| `router-probe` | `pnpm --filter @live-presenter/lane-b router-probe -- --out evidence/<file>.json` | Bounded local `127.0.0.1` scripted OpenAI-compatible fixture probe through `createCloudRouterProviderFromEnv(process.env)`, `CloudSemanticRouterProvider` and `RouterEngine`; verifies fixed decisions and `HOLD` fail-safe on local error/timeout. Local contract/transport probe, not a real model benchmark. |
+| `router-probe` | `pnpm --filter @live-presenter/lane-b router-probe -- --out evidence/<file>.json` | Bounded local `127.0.0.1` scripted OpenAI-compatible fixture probe through `createCloudRouterProviderFromEnv(process.env)`, `CloudSemanticRouterProvider` and `RouterEngine`; verifies fixed decisions and `HOLD` fail-safe on local error/timeout. `--provider gemini` exercises the explicit `ROUTER_PROVIDER=gemini` + `GEMINI_API_KEY` branch locally. Local contract/transport probe, not a real model benchmark. |
 | `proxy` | `pnpm --filter @live-presenter/lane-b proxy` | Start the localhost Lane B server (`run-lane-b-server.ts`). |
 
 Root contract validation remains `python3 scripts/check_contracts.py`.
@@ -50,8 +50,14 @@ are allowed by default; other origins are rejected with HTTP 403.
 
 Copy root `.env.example` to `.env` (never commit secrets) or export the
 variables in the shell. `ASR_PROVIDER` selects `simulated` (default),
-`assemblyai` or `deepgram`; `ROUTER_PROVIDER` selects the semantic router
-adapter. Keys are read server-side only. See
+`assemblyai` or `deepgram`; `GoogleCloudSttV2AsrProvider` is available behind
+its injectable stream transport and is not wired into the default server
+startup yet. `ROUTER_PROVIDER` selects the semantic router adapter:
+`anthropic`, `openai-compatible`/`openai`, or explicit `gemini`/`google`
+(requiring `GEMINI_API_KEY` or `GOOGLE_API_KEY`, with optional `ROUTER_MODEL`
+defaulting to `gemini-4-hydrogen` and `ROUTER_BASE_URL` defaulting to
+`https://generativelanguage.googleapis.com/v1beta/openai`). Keys are read
+server-side only. See
 [`docs/11-audio-provider-evaluation.md`](../../docs/11-audio-provider-evaluation.md)
 for the provider evaluation protocol and replay commands; no measured latency,
 WER or benchmark numbers are claimed in this package.
