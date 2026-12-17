@@ -6,7 +6,7 @@ Real-time AI presentation copilot: a pre-compiled scene graph plus a semantic ro
 
 ## Status
 
-First slices of both lanes exist and are not connected yet (2026-12-16); see `STATUS.md`. The original proposal is preserved verbatim in `docs/00-proposal-original.md`; structured specs live in `docs/` and normative agent rules in `rules/`.
+Both lane slices are implemented and the minimal-MVP integration is in progress (2026-12-16): Lane A stage/HUD/templates and Lane B audio/ASR/router/WS server are on `main`, with HUD trace sync wired and open contract/integration points remaining. Real cloud provider benchmarks, real-key semantic validation and Google STT/Gemini live integrations are post-MVP. See `STATUS.md`. The original proposal is preserved verbatim in `docs/00-proposal-original.md`; structured specs live in `docs/` and normative agent rules in `rules/`.
 
 ## Start here
 
@@ -28,8 +28,9 @@ First slices of both lanes exist and are not connected yet (2026-12-16); see `ST
 | `schemas/` | Normative JSON Schemas for the shared contract |
 | `examples/manifest.example.json` | Valid reference manifest for the MVP (4 nodes + 3 QA cards) |
 | `.agents/skills/live-presenter/SKILL.md` | Project skill runbook for agents |
-| `apps/lane-b/` | Lane B TypeScript package: audio capture, VAD, ASR boundary, router stability, whitelist |
-| `odd/tasks/` | Feature specs and task logs once implementation starts |
+| `apps/lane-a/` | Lane A React/Vite package: 15-template stage, private HUD, keyboard/simulated voice flow, approval gate |
+| `apps/lane-b/` | Lane B TypeScript package: audio capture, VAD, ASR boundary, router stability, whitelist, WS server, replay harness |
+| `odd/tasks/` | Feature specs and task logs (`lane-a-stage-hud.md`, open integration points with Jesús) |
 
 ## Hard rules (non-negotiable)
 

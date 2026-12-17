@@ -6,7 +6,7 @@ Real-time AI presentation copilot that turns a speaker's voice into a non-linear
 
 ## Status
 
-**Contracts and initial Lane B implementation (2026-12-16).** The contract schemas are working version `0.2.0` and are frozen before implementation starts; Lane B has audio/ASR and router-stability slices in `apps/lane-b/`, while Lane A is not scaffolded yet. See [`STATUS.md`](./STATUS.md), [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) and [`docs/11-audio-provider-evaluation.md`](./docs/11-audio-provider-evaluation.md).
+**Both lane slices implemented, minimal-MVP integration in progress (2026-12-16).** Contract schemas remain working version `0.2.0`. Lane A (`apps/lane-a/`, 288 tests, build OK) includes the stage, private HUD, 15 templates and keyboard/simulated-voice flow; Lane B (`apps/lane-b/`, 86 tests) includes audio/ASR/router/whitelist plus the WebSocket server, replay harness and local provider evidence. The HUD forwards executed transitions to Lane B's `/trace`; remaining minimal-MVP work is contract/integration rehearsal (`I1`–`I3`) and target-display/content approval. Real cloud provider benchmarks, real-key semantic validation and Google STT/Gemini live integrations are post-MVP. See [`STATUS.md`](./STATUS.md), [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) and [`docs/11-audio-provider-evaluation.md`](./docs/11-audio-provider-evaluation.md).
 
 ## Authors & collaborators
 
@@ -26,15 +26,16 @@ AI presentation tools automate the **prior creation** of static slides, but live
 - **Orchestrate, never generate:** **Zero Unseen Flows** — the live engine only activates assets from an approved whitelist.
 - **Protect the speaker:** Accept-to-Advance confirmation, private HUD anticipation, `PIN_NODE` / `FORCE_GOTO` / `DISMISS_QA` / `UNDO_LAST_TRANSITION`, keyboard fallback.
 
-## Stack (proposed, not scaffolded yet)
+## Implemented stack
 
-| Layer | Responsibility | Suggested stack |
+| Layer | Responsibility | Current implementation |
 | --- | --- | --- |
-| Streaming ASR | Dual-stream capture (`mic_presenter`, optional `mic_qa`), local VAD | Whisper streaming / Deepgram Nova + Silero VAD |
-| Semantic router | Fast lexical lane + contextual semantic lane, `RouterProvider` port | Embeddings + fast SLM/LLM with structured output; cloud API in MVP, local offline later |
-| State graph & knowledge | Nodes, visual assets, QA bank | In-memory state graph + vector search (pgvector / Qdrant local) |
-| Dynamic renderer | 2D-first live build, adaptive layout, private HUD | React + Framer Motion (optional R3F/WebGL base), WebSockets, BroadcastChannel |
-| Pre-generation | Pre-render images, charts and cards before the talk | Offline async pipeline + local asset cache |
+| Streaming ASR | Dual-stream capture (`mic_presenter`, optional `mic_qa`), local VAD | Lane B `AsrProvider` boundary with simulated, AssemblyAI, Deepgram, Google Cloud STT V2 stream adapter and optional local Whisper port; Web Audio/MediaStream capture bridge with resampling and mandatory echo/noise constraints |
+| Semantic router | Fast lexical lane + contextual semantic lane, `RouterProvider` port | Lane B lexical/polarity routing, sliding-window `RouterProvider` port, Anthropic/OpenAI-compatible/Gemini adapters, actor arbitration and trace; local/`agy` probes recorded (real-key validation post-MVP) |
+| State graph & knowledge | Nodes, visual assets, QA bank | In-memory manifest + whitelist + approval fingerprint in Lane A/Lane B; no vector database in MVP |
+| Dynamic renderer | 2D-first live build, adaptive layout, private HUD | Lane A React + Framer Motion + Vite/Vitest, 15 templates with optional R3F/Three.js objects and flat HTML fallback, BroadcastChannel sync |
+| Transport | Local state bus and ASR proxy | Lane B zero-dependency localhost WebSocket/HTTP server (`/ws/session`, `/ws/asr-proxy`, `/health`, `/trace`) and Lane A reconnectable client |
+| Pre-generation | Pre-render images, charts and cards before the talk | Hand-authored reference manifest and four public demo images; automatic compiler is deferred |
 
 ## Architecture
 
@@ -42,7 +43,7 @@ Two times: **compile time (offline)** turns the talk material into a whitelist `
 
 ## Setup
 
-Install workspace dependencies with `pnpm install`. Lane B code is currently the only implemented application package. Validate the documentation contracts with Python 3 (stdlib only):
+Install workspace dependencies with `pnpm install`. Both application packages are implemented (`apps/lane-a/` and `apps/lane-b/`). Validate the documentation contracts with Python 3 (stdlib only):
 
 ```bash
 python3 scripts/check_contracts.py
@@ -54,9 +55,14 @@ It validates every JSON Schema, cross-checks `examples/manifest.example.json` (u
 
 | Command | What it does |
 | --- | --- |
-| `pnpm --filter @live-presenter/lane-b typecheck` | Typecheck Lane B TypeScript (`tsc --noEmit`) |
-| `pnpm --filter @live-presenter/lane-b test` | Run Lane B `node:test` suite |
 | `python3 scripts/check_contracts.py` | Validate schemas, examples, internal links and symlinks (exit 0 = OK) |
+| `pnpm -r typecheck` | Strict TypeScript check for Lane A and Lane B |
+| `pnpm -r test` | Run Lane A Vitest suite and Lane B `node:test` suite |
+| `pnpm --filter @live-presenter/lane-a build` | Production build of Lane A HUD + stage |
+| `pnpm --filter @live-presenter/lane-a dev` | Start Vite dev server for HUD/stage windows |
+| `pnpm --filter @live-presenter/lane-b replay -- --smoke --format console` | Offline bilingual WAV replay smoke (`run-replay-cli.ts`) |
+| `pnpm --filter @live-presenter/lane-b proxy` | Start localhost Lane B server (`/ws/session`, `/ws/asr-proxy`, `/health`, `/trace`) |
+| `pnpm --filter @live-presenter/lane-b router-probe -- --out evidence/<file>.json` | Bounded local loopback semantic router probe (local contract/fail-safe evidence) |
 
 ## Structure
 
@@ -69,23 +75,26 @@ live-presenter/
 │   ├── 00-proposal-original.md
 │   ├── 01-vision-and-scope.md ... 11-audio-provider-evaluation.md
 │   └── adr/               # Architecture Decision Records (Proposed)
-├── apps/lane-b/           # Lane B TypeScript package (audio/ASR/router/whitelist)
+├── apps/lane-a/           # Lane A React/Vite stage, private HUD, 15 templates, tests
+├── apps/lane-b/           # Lane B TypeScript package (audio/ASR/router/whitelist, WS server, replay harness)
+├── odd/tasks/             # Feature specs and task logs (Lane A spec included)
 ├── rules/                 # Hard invariants with stable R-* rule IDs
 ├── schemas/               # Normative JSON Schemas: manifest + WebSocket events
 ├── examples/              # Reference manifest (4 nodes + 3 QA cards) and event sequence
-├── pnpm-workspace.yaml    # Workspace: packages/contracts, apps/lane-a, apps/lane-b
+├── pnpm-workspace.yaml    # Workspace: apps/lane-a, apps/lane-b (packages/contracts planned)
 ├── scripts/               # Zero-dependency contract checks
 └── .agents/skills/        # Project skill runbook for agents
 ```
 
-## MVP scope (one afternoon)
+## Minimal viable MVP scope
 
-| In scope | Out of scope (deliberate debt) |
-| --- | --- |
-| 2D-first canvas: 4 topic nodes + 3 Q&A cards | Automatic compiler from Markdown/PDF |
-| LISTENING / ANTICIPATING / TRANSITIONING latency masking | `.pptx` / PDF export (MVP saves event array only) |
-| Dual-stream audio + two-lane router with `HOLD`/`UNKNOWN` | Heavy GLTF/shaders (2.5D cards + parallax suffice) |
-| Accept-to-Advance in HUD; auto-advance only in guided lane (~400 ms countdown) | 100% local SLM inference (cloud API via `RouterProvider` in MVP) |
+| In scope | Our minimal-MVP status | Out of scope (deliberate debt / post-MVP) |
+| --- | --- | --- |
+| 4 topic nodes + 3 Q&A cards; 2D-first stage + private HUD with 15 templates | Implemented in Lane A; content approval S3 and target-display check A5 pending | Automatic compiler from Markdown/PDF; `.pptx`/PDF export |
+| Keyboard controls + simulated voice events; Accept-to-Advance + guided ~400 ms countdown; BroadcastChannel sync | Implemented and tested | Phone HUD over LAN |
+| Whitelist/approval fingerprint, engine/arbitrator/trace, `/ws/session` and `/trace` | Implemented; HUD now forwards executed transitions to Lane B trace; end-to-end I1–I3 rehearsal pending | Heavy GLTF/shaders; 100% local SLM inference |
+| Local WAV preflight/simulated replay, loopback semantic probes and `agy` evidence | Recorded under `apps/lane-b/evidence/`; `D-07` remains Proposed | Real AssemblyAI/Deepgram benchmark, real-key semantic router live validation, Google Cloud STT V2 gRPC proxy/Gemini live evaluation, optional `faster-whisper` worker |
+| Dual-stream capture isolation/PTT and optional live voice | Adapters/bridge tested; physical mic validation pending only if MVP demo includes live voice | Cloud provider keys/benchmarks are not minimal-MVP blockers |
 
 Lane split: **Lane A** frontend/HUD (Jean) and **Lane B** audio/router/whitelist (Jesús), meeting at the shared events in [`docs/03-data-contracts.md`](./docs/03-data-contracts.md). Details: [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md).
 

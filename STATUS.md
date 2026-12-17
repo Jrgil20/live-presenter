@@ -2,27 +2,25 @@
 
 **Date:** 2026-12-16
 
-The specification, contracts and the first slices of both lanes exist. The lanes are not connected yet: Lane A runs with the keyboard and simulated voice events, Lane B with simulated ASR.
+Contracts `0.2.0` and both lane slices are implemented. The **minimal viable MVP** scope is defined: Lane A provides the stage/HUD with 15 templates, keyboard controls and simulated voice events; Lane B provides audio/ASR/router/whitelist plus `/ws/session`, `/ws/asr-proxy`, `/health` and `/trace`; the HUD forwards executed transitions to Lane B's `/trace`. End-to-end live-voice rehearsal and the remaining open contract points are still pending.
 
 ## Done
 
 - Agent guide (`AGENTS.md`) with symlinked tool entry points.
 - Rules split by concern with stable `R-*` IDs (`rules/`).
 - Structured docs (`docs/01`–`11`) and Proposed ADRs (`docs/adr/`).
-- Working JSON Schemas `0.2.0` for manifest and WebSocket events (`schemas/`).
-- Joint decisions `D-01`–`D-06` recorded in `docs/10-ai-usage.md`; proposed `D-07` and D5 provider evaluation protocol + replay CLI commands documented in `docs/11-audio-provider-evaluation.md`.
-- `pnpm-workspace.yaml` and Lane B package (`apps/lane-b/`, 66 passing `node:test` tests) with:
-  - Audio capture abstractions, injectable Web Audio / `MediaStream` bridge with drift-free resampling, mandatory `echoCancellation`/`noiseSuppression`, and `manual_hud_only` Q&A fallback; PCM16 framing, pure TS VAD/segmenter, bounded drop-oldest buffer, and zero-dependency PCM16 WAV codec + `1.0×` replay harness.
-  - `AsrProvider` port with `SimulatedAsrProvider`, `AssemblyAiAsrProvider`, `DeepgramAsrProvider`, optional pure-TS `LocalWhisperAsrProvider`, server-side header-authenticated `createNodeAsrSocketFactory()` and localhost `createLaneBWsServer()` (`/ws/asr-proxy`, `/ws/session`, `/health`, `/trace`); ASR `degraded` status wired to `RouterEngine` safe-hold mode (`R-AU-07`, `R-RT-10`).
-  - B1 labeled corpus, hardened lexical matcher, partial deduplication and retraction, isolated `mic_qa` → `qa_bank` `QaRouter` (`R-CI-04`), cloud/SLM `RouterProvider` and `QaSemanticMatcher` adapters (`AnthropicJsonTransport`, `OpenAiCompatibleJsonTransport`), `RouterEngine`, `UtteranceArbitrator` (B6) and chronological `TransitionTrace` (`R-SC-06`).
-- Reference manifest with 4 nodes + 3 Q&A cards and an event sequence example (`examples/`).
-- Lane A stage and HUD (`apps/lane-a`) with 15 stage templates, specified in [`odd/tasks/lane-a-stage-hud.md`](./odd/tasks/lane-a-stage-hud.md).
-- Zero-dependency contract validation (`scripts/check_contracts.py`) and Lane B typecheck/tests.
+- Working JSON Schemas `0.2.0` for manifest and WebSocket events (`schemas/`) plus `scripts/check_contracts.py` (194 checks).
+- Joint decisions `D-01`–`D-06` in `docs/10-ai-usage.md`; proposed `D-07` and provider evaluation protocol in `docs/11-audio-provider-evaluation.md`.
+- Lane A (`apps/lane-a/`, 288 Vitest tests, build OK): stage + private HUD, 15 templates with WebGL objects and flat fallback, keyboard controls (`1..4`, `Q1..Q3`, `Z`/`Backspace`, `P`, arrows, Enter/Esc), Accept-to-Advance and guided 400 ms countdown, `BroadcastChannel` sync with reload recovery, approval gate hashing manifest/assets, whitelist/session guards, and executed-transition forwarding to Lane B `/trace`.
+- Lane B (`apps/lane-b/`, 86 `node:test` tests): audio capture abstractions, Web Audio/MediaStream bridge with mandatory echo/noise constraints, VAD/segmenter, PCM16 WAV codec/preflight/replay harness, `AsrProvider` adapters (simulated, AssemblyAI, Deepgram, Google Cloud STT V2 boundary, optional local Whisper port), router stability (`RouterEngine`, lexical/semantic, arbitrator, trace), cloud/Gemini env routes, server-side `/ws/asr-proxy` + `/ws/session` + `/health` + `/trace`, and local evidence under `apps/lane-b/evidence/`.
+- Reference manifest with 4 nodes + 3 Q&A cards and an event sequence example (`examples/`), with the four demo images in `apps/lane-a/public/assets/`.
+- Minimal-MVP evidence: local WAV preflight/simulated replay, local loopback semantic probes and `agy` external CLI simulation; real provider benchmarks and Google live integrations are post-MVP.
 
-## Next step
+## Next step (minimal viable MVP)
 
-- **Both:** settle the open points in the [Lane A spec](./odd/tasks/lane-a-stage-hud.md#open-with-jesús), then connect the lanes (I1).
-- **Lane A (Jean):** review the look on the target projector and rehearse the interruption (I2).
-- **Lane B (Jesús):** record the 3 bilingual master WAV takes and run the `D-07` replay benchmark against AssemblyAI/Deepgram with env API keys, validate physical microphone capture against `pnpm --filter @live-presenter/lane-b proxy`, and integrate WebSocket state-bus events with Lane A.
+- **Both:** resolve the remaining open points in the [Lane A spec](./odd/tasks/lane-a-stage-hud.md#open-with-jesús) — additive contract extension for remote `REVEAL_STEP`/`SHOW_QA_CARD` proposals, moving shared types to `packages/contracts`, microphone capture ownership, and template storage decision — then connect lanes end-to-end (`I1`) using `VITE_LANE_B_URL`, verify `HOLD` changes nothing, rehearse interruption (`I2`) and record pilot results (`I3`).
+- **Lane A (Jean):** complete target projector/display and accessibility check (`A5`), and final look review of the 15 templates.
+- **Both:** approve demo content jointly (`S3`); validate physical microphone/PTT capture only if the MVP demo includes live voice.
+- **Post-MVP (not MVP blockers):** real AssemblyAI/Deepgram `D-07` benchmark with WER/precision/false-positive/cost evidence, live real-key semantic `RouterProvider` validation, Google Cloud STT V2 gRPC proxy and Gemini live evaluation, optional local `faster-whisper` worker.
 
-Open contract questions are listed in `docs/07-open-questions-and-risks.md`; candidate evaluation is in `docs/11-audio-provider-evaluation.md`.
+Open contract questions are listed in `docs/07-open-questions-and-risks.md` and the Lane A spec; provider evaluation is in `docs/11-audio-provider-evaluation.md`.
