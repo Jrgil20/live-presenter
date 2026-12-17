@@ -25,4 +25,4 @@ pnpm --filter @live-presenter/lane-a dev
 
 The "Ensayo" buttons play simulated voice events. To use a real Lane B, set `VITE_LANE_B_URL` to its WebSocket address.
 
-Shared contract `0.2.0` types and `createWhitelist` come from `@live-presenter/contracts` (`packages/contracts/`).
+Shared contract `0.3.0` types and `createWhitelist` come from `@live-presenter/contracts` (`packages/contracts/`).

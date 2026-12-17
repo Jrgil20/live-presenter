@@ -189,6 +189,127 @@ test("changing the template leaves the view and Lane B alone, and survives a rel
   expect(reloaded.controller.getState().templateId).toBe("retro");
 });
 
+test("remote step proposals stay private until accepted in copilot mode", () => {
+  const { controller, views, shown, traces } = setup();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_action: "REVEAL_STEP",
+    candidate_node_id: "node_intro",
+    step_index: 1,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal?.intent).toEqual({ type: "reveal", nodeId: "node_intro", stepIndex: 1 });
+  expect(controller.getState().proposal?.countdownEndsAt).toBeNull();
+  expect(views).toHaveLength(1);
+  controller.key({ type: "accept" });
+  expect(shown()).toEqual(["node_intro", 1, null]);
+  expect(traces).toEqual([{ type: "REVEAL_STEP", target_id: "node_intro", step_index: 1, transition_ms: 450 }]);
+});
+
+test("guided mode arms the countdown for a remote next-step proposal and can cancel it", () => {
+  const first = setup();
+  first.controller.actions.setMode("guided");
+  first.controller.receive({
+    type: "ANTICIPATING",
+    candidate_action: "REVEAL_STEP",
+    candidate_node_id: "node_intro",
+    step_index: 1,
+    confidence: 0.8
+  });
+  expect(first.controller.getState().proposal?.countdownEndsAt).not.toBeNull();
+  vi.advanceTimersByTime(400);
+  expect(first.shown()).toEqual(["node_intro", 1, null]);
+
+  sessionStorage.clear();
+  const second = setup();
+  second.controller.actions.setMode("guided");
+  second.controller.receive({
+    type: "ANTICIPATING",
+    candidate_action: "REVEAL_STEP",
+    candidate_node_id: "node_intro",
+    step_index: 1,
+    confidence: 0.8
+  });
+  second.controller.key({ type: "escape" });
+  vi.advanceTimersByTime(1000);
+  expect(second.shown()).toEqual(["node_intro", 0, null]);
+});
+
+test("guided mode does not auto-advance a remote step that skips ahead", () => {
+  const { controller, views, shown } = setup();
+  controller.key({ type: "goto_index", index: 2 });
+  vi.advanceTimersByTime(2_000);
+  controller.actions.setMode("guided");
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_action: "REVEAL_STEP",
+    candidate_node_id: "node_arch",
+    step_index: 2,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal?.countdownEndsAt).toBeNull();
+  vi.advanceTimersByTime(1_000);
+  expect(views).toHaveLength(2);
+  expect(shown()).toEqual(["node_arch", 0, null]);
+});
+
+test("remote QA card proposals require confirmation even in guided mode", () => {
+  const { controller, views, shown, traces } = setup();
+  controller.actions.setMode("guided");
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_action: "SHOW_QA_CARD",
+    candidate_qa_id: "qa_latency",
+    confidence: 0.81
+  });
+  expect(controller.getState().proposal?.intent).toEqual({ type: "show_qa", qaId: "qa_latency" });
+  expect(controller.getState().proposal?.countdownEndsAt).toBeNull();
+  vi.advanceTimersByTime(1_000);
+  expect(views).toHaveLength(1);
+  expect(shown()).toEqual(["node_intro", 0, null]);
+  controller.key({ type: "accept" });
+  expect(shown()).toEqual(["node_intro", 0, "qa_latency"]);
+  expect(traces).toEqual([{ type: "SHOW_QA_CARD", target_id: "qa_latency", transition_ms: 450 }]);
+});
+
+test("remote proposals with unknown targets are dropped without changing the view", () => {
+  const { controller, views } = setup();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_action: "REVEAL_STEP",
+    candidate_node_id: "node_unknown",
+    step_index: 0,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal).toBeNull();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_action: "SHOW_QA_CARD",
+    candidate_qa_id: "qa_unknown",
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal).toBeNull();
+  expect(views).toHaveLength(1);
+});
+
+test("a remote proposal becomes stale after the view changes", () => {
+  const { controller, views, shown } = setup();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_action: "REVEAL_STEP",
+    candidate_node_id: "node_intro",
+    step_index: 1,
+    confidence: 0.8
+  });
+  const staleId = controller.getState().proposal?.id;
+  expect(staleId).toBeDefined();
+  controller.actions.intent({ type: "toggle_pin" });
+  expect(controller.getState().proposal).toBeNull();
+  controller.actions.acceptProposal(staleId ?? "");
+  expect(views).toHaveLength(2);
+  expect(shown()).toEqual(["node_intro", 0, null]);
+});
+
 test("an unknown template id is not persisted, published or selected", () => {
   const { controller, templates } = setup();
   controller.actions.setTemplate("retro");

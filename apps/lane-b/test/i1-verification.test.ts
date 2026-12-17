@@ -5,7 +5,7 @@ import { runI1VerificationHarness } from "../src/harness/i1-verification.js";
 
 test("I1 automated loopback harness verifies state sync, /trace order, HOLD abstention and undo blacklist", async () => {
   const report = await runI1VerificationHarness({ generatedAt: "2026-12-16T00:00:00.000Z" });
-  assert.equal(report.contract_version, "0.2.0");
+  assert.equal(report.contract_version, "0.3.0");
   assert.equal(report.scope, "local-loopback-protocol-harness");
   assert.deepEqual(
     report.checks.map((check) => check.id),

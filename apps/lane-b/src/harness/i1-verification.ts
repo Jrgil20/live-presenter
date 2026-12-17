@@ -25,7 +25,7 @@ export interface I1VerificationCheck {
 export interface I1VerificationReport {
   readonly schema_version: 1;
   readonly generated_at: string;
-  readonly contract_version: "0.2.0";
+  readonly contract_version: "0.3.0";
   readonly scope: "local-loopback-protocol-harness";
   readonly manifest: string;
   readonly evidence_note: string;
@@ -313,9 +313,12 @@ export async function runI1VerificationHarness(
 
     const finalTrace = await readTrace();
     const anticipatingNodeId =
-      anticipatingEvent.type === "ANTICIPATING" ? anticipatingEvent.candidate_node_id : null;
+      anticipatingEvent.type === "ANTICIPATING" && "candidate_node_id" in anticipatingEvent
+        ? anticipatingEvent.candidate_node_id
+        : null;
     const anticipatingAfterExpiryNodeId =
-      anticipatingAfterExpiry.type === "ANTICIPATING"
+      anticipatingAfterExpiry.type === "ANTICIPATING" &&
+      "candidate_node_id" in anticipatingAfterExpiry
         ? anticipatingAfterExpiry.candidate_node_id
         : null;
     const undoTargetId =
@@ -380,11 +383,11 @@ export async function runI1VerificationHarness(
     return {
       schema_version: 1,
       generated_at: options.generatedAt ?? new Date().toISOString(),
-      contract_version: "0.2.0",
+      contract_version: "0.3.0",
       scope: "local-loopback-protocol-harness",
       manifest: options.manifestLabel ?? "examples/manifest.example.json",
       evidence_note:
-        "Deterministic local loopback checks of contract 0.2.0 HUD sync frames, /trace order, HOLD abstention, UNDO execution and blacklist. No physical microphone, browser/display rehearsal, latency benchmark or human I3 pilot sign-off is claimed.",
+        "Deterministic local loopback checks of contract 0.3.0 HUD sync frames, /trace order, HOLD abstention, UNDO execution and blacklist. No physical microphone, browser/display rehearsal, latency benchmark or human I3 pilot sign-off is claimed.",
       checks,
       passed: checks.every((check) => check.passed)
     };

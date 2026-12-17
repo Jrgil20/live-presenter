@@ -1,8 +1,9 @@
 # @live-presenter/contracts
 
-Shared contract `0.2.0` TypeScript types for `WsEvent` and manifests plus the
+Shared contract `0.3.0` TypeScript types for `WsEvent` and manifests plus the
 manifest-derived closed-inventory whitelist (`R-SC-01`, `R-CI-02`, `R-CI-03`).
-Both Lane A and Lane B import this package without changing wire behavior.
+Both Lane A and Lane B import this package; `0.3.0` adds additive remote
+step/card `ANTICIPATING` proposals over `0.2.0` (`D-08`).
 
 Normative JSON Schemas remain in [`schemas/`](../../schemas/README.md); this
 package mirrors those types for TypeScript consumers.

@@ -17,4 +17,4 @@ Both lanes build against one contract. The schemas are normative; prose explains
 
 ## Contract version
 
-Working version: `0.2.0` (2026-12-16). Version changes are recorded in the schema `description` and in `docs/03-data-contracts.md`.
+Working version: `0.3.0` (2026-12-16), additive step/card `ANTICIPATING` proposals over `0.2.0`. Version changes are recorded in the schema `description` and in `docs/03-data-contracts.md`.

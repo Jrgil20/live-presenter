@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Jrgil20/live-presenter/schemas/manifest.schema.json",
   "title": "Live Presenter Scene Manifest",
-  "description": "Pre-compiled scene manifest for Live Presenter. Working contract version 0.2.0 (2026-12-16). Derived from proposal section 8.1. Fields described in prose only are marked [assumption].",
+  "description": "Pre-compiled scene manifest for Live Presenter. Working contract version 0.3.0 (2026-12-16); manifest schema unchanged from 0.2.0. Derived from proposal section 8.1. Fields described in prose only are marked [assumption].",
   "type": "object",
   "additionalProperties": false,
   "required": [

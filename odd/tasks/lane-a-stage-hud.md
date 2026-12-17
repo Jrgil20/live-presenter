@@ -6,9 +6,9 @@ Owner: Jean. Covers S2 and A1 to A5 of the [roadmap](../../docs/06-mvp-roadmap.m
 
 | Area | State |
 | --- | --- |
-| Contract 0.2.0 | Schemas, examples and `scripts/check_contracts.py` pass. Frozen except for additive changes (R-SC-03) |
+| Contract 0.3.0 | Schemas, examples and `scripts/check_contracts.py` pass. Frozen except for additive changes (R-SC-03); 0.3.0 adds remote step/card `ANTICIPATING` proposals (`D-08`) |
 | `apps/lane-b` | Audio/ASR/router, server, replay harness and tests; shared contract types and whitelist import from `@live-presenter/contracts` |
-| `packages/contracts` | Created: shared contract 0.2.0 TypeScript types (`WsEvent`, manifest) and `createWhitelist` (`@live-presenter/contracts`) |
+| `packages/contracts` | Created: shared contract 0.3.0 TypeScript types (`WsEvent`, manifest) and `createWhitelist` (`@live-presenter/contracts`) |
 | `apps/lane-a` | React/Vite stage, private HUD, 15 templates, keyboard/simulated voice, approval gate and Lane B trace forwarding |
 | Demo manifest | 4 nodes, 10 steps, 3 Q&A cards, with the 4 referenced images under `apps/lane-a/public/assets/` |
 
@@ -123,7 +123,7 @@ Each behaviour starts with a failing test. Handoff includes the failing and pass
 
 1. `active_step_index` counts revealed steps, so it is also the index of the next one. Lane B's router and the example agree on this, but the contract docs did not say it. Lane A keeps a position internally and converts it when sending. **Resolved 2026-12-16:** definition added to `docs/03-data-contracts.md`.
 2. Moving the shared types to `packages/contracts`. **Resolved 2026-12-16:** created `@live-presenter/contracts` with `WsEvent`, manifest types and `createWhitelist`; both lanes import it with wire behavior unchanged.
-3. Remote step and card proposals need an additive contract extension. Until then "siguiente punto" by voice and `mic_qa` questions cannot reach the HUD as proposals. Checked on 2026-12-16 against the Lane B server with simulated transcripts: jumps and undo arrive, these two do not.
+3. Remote step and card proposals. **Resolved 2026-12-16 (`D-08`):** additive contract `0.3.0` adds `ANTICIPATING` branches with `candidate_action: "REVEAL_STEP"` (`candidate_node_id` + `step_index`) and `candidate_action: "SHOW_QA_CARD"` (`candidate_qa_id`) plus `confidence`; legacy node jumps stay unchanged. Lane B emits them for `"siguiente punto"`, semantic steps, `mic_qa` pattern/semantic matches and approved fallback cards; Lane A validates whitelist/version/confidence and requires confirmation (guided countdown only for the active node's next pending step).
 4. The Lane B trace records `GOTO_NODE`, `REVEAL_STEP` and `SHOW_QA_CARD` frames from the HUD. The HUD sent only `ACTIVE_STATE_SYNC`, so `/trace` stayed empty. **Resolved 2026-12-16:** the HUD now forwards each executed transition to Lane B while online (`LaneBLink.sendTrace`), and Lane B's `/ws/session` records it in `/trace`.
 5. Who captures the microphone in the browser and streams it to `/ws/session`.
 6. Where the chosen template is stored, if it should travel with the talk.

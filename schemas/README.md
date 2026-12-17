@@ -1,6 +1,6 @@
 # Schemas
 
-Normative shared contract between Lane A (frontend/HUD) and Lane B (audio/router/whitelist). Working version `0.2.0` (2026-12-16).
+Normative shared contract between Lane A (frontend/HUD) and Lane B (audio/router/whitelist). Working version `0.3.0` (2026-12-16); additive step/card `ANTICIPATING` proposals over `0.2.0`.
 
 | File | Validates | Doc |
 | --- | --- | --- |

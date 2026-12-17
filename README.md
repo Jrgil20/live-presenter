@@ -6,7 +6,7 @@ Real-time AI presentation copilot that turns a speaker's voice into a non-linear
 
 ## Status
 
-**Both lane slices implemented, minimal-MVP integration in progress (2026-12-16).** Contract schemas remain working version `0.2.0`; shared types and `createWhitelist` live in `@live-presenter/contracts` (`packages/contracts/`). Lane A (`apps/lane-a/`, 293 tests, build OK) includes the stage, private HUD, 15 templates and keyboard/simulated-voice flow; Lane B (`apps/lane-b/`, 87 tests) includes audio/ASR/router plus the WebSocket server, replay harness and local provider evidence. The HUD forwards executed transitions to Lane B's `/trace`, and a deterministic local loopback harness records I1 state-sync, `/trace` order, `HOLD` and undo/blacklist checks. Remaining minimal-MVP work is the browser/human integration rehearsal (`I1`–`I3`), contract decisions and target-display/content approval. Real cloud provider benchmarks, real-key semantic validation and Google STT/Gemini live integrations are post-MVP. See [`STATUS.md`](./STATUS.md), [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) and [`docs/11-audio-provider-evaluation.md`](./docs/11-audio-provider-evaluation.md).
+**Both lane slices implemented, minimal-MVP integration in progress (2026-12-16).** Working contract `0.3.0` adds remote step/card `ANTICIPATING` proposals over `0.2.0` (`D-08`); shared types and `createWhitelist` live in `@live-presenter/contracts` (`packages/contracts/`). Lane A (`apps/lane-a/`, 314 tests, build OK) includes the stage, private HUD, 15 templates, keyboard/simulated-voice flow, remote step/card proposal handling and trace forwarding; Lane B (`apps/lane-b/`, 91 tests) includes audio/ASR/router, WebSocket server proposal emission, replay harness and local provider evidence. A deterministic local loopback harness records I1 state-sync, `/trace` order, `HOLD` and undo/blacklist checks. Remaining minimal-MVP work is the browser/human integration rehearsal (`I1`–`I3`), microphone capture/template decisions and target-display/content approval. Real cloud provider benchmarks, real-key semantic validation and Google STT/Gemini live integrations are post-MVP. See [`STATUS.md`](./STATUS.md), [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) and [`docs/11-audio-provider-evaluation.md`](./docs/11-audio-provider-evaluation.md).
 
 ## Authors & collaborators
 
@@ -78,7 +78,7 @@ live-presenter/
 │   └── adr/               # Architecture Decision Records (Proposed)
 ├── apps/lane-a/           # Lane A React/Vite stage, private HUD, 15 templates, tests
 ├── apps/lane-b/           # Lane B TypeScript package (audio/ASR/router, WS server, replay harness)
-├── packages/contracts/    # Shared contract 0.2.0 TypeScript types + whitelist (@live-presenter/contracts)
+├── packages/contracts/    # Shared contract 0.3.0 TypeScript types + whitelist (@live-presenter/contracts)
 ├── odd/tasks/             # Feature specs and task logs (Lane A spec included)
 ├── rules/                 # Hard invariants with stable R-* rule IDs
 ├── schemas/               # Normative JSON Schemas: manifest + WebSocket events

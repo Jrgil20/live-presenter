@@ -167,7 +167,7 @@ export function createHudController({
       case "transcript":
         return set({ segments: mergeSegment(state.segments, effect.segment) });
       case "propose":
-        return suggest({ type: "goto", nodeId: effect.nodeId }, effect.confidence);
+        return suggest(effect.intent, effect.confidence);
       case "undo":
         return intent({ type: "undo" });
       case "ignored":

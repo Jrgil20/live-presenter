@@ -1,7 +1,7 @@
 import type { WsEvent } from "@live-presenter/contracts";
 import type { ProposableIntent } from "../types";
 
-/** `propose_next_step` is local: contract 0.2.0 cannot carry a step proposal. */
+/** `propose_next_step` is a local rehearsal helper that resolves the next step when the timeline fires. */
 export type SimulatedAction =
   | { type: "event"; event: WsEvent }
   | { type: "propose"; intent: Exclude<ProposableIntent, { type: "reveal" }> }

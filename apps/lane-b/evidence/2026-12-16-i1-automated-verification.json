@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-17T02:43:26.993Z",
-  "contract_version": "0.2.0",
+  "generated_at": "2026-12-17T02:55:00.218Z",
+  "contract_version": "0.3.0",
   "scope": "local-loopback-protocol-harness",
   "manifest": "examples/manifest.example.json",
-  "evidence_note": "Deterministic local loopback checks of contract 0.2.0 HUD sync frames, /trace order, HOLD abstention, UNDO execution and blacklist. No physical microphone, browser/display rehearsal, latency benchmark or human I3 pilot sign-off is claimed.",
+  "evidence_note": "Deterministic local loopback checks of contract 0.3.0 HUD sync frames, /trace order, HOLD abstention, UNDO execution and blacklist. No physical microphone, browser/display rehearsal, latency benchmark or human I3 pilot sign-off is claimed.",
   "checks": [
     {
       "id": "hold_emits_no_candidate_or_trace",

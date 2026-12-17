@@ -12,11 +12,25 @@ export type TranscriptUpdateEvent = {
   active_phrases?: string[];
 };
 
-export type AnticipatingEvent = {
-  type: "ANTICIPATING";
-  candidate_node_id: string;
-  confidence: number;
-};
+export type AnticipatingEvent =
+  | {
+      type: "ANTICIPATING";
+      candidate_node_id: string;
+      confidence: number;
+    }
+  | {
+      type: "ANTICIPATING";
+      candidate_action: "REVEAL_STEP";
+      candidate_node_id: string;
+      step_index: number;
+      confidence: number;
+    }
+  | {
+      type: "ANTICIPATING";
+      candidate_action: "SHOW_QA_CARD";
+      candidate_qa_id: string;
+      confidence: number;
+    };
 
 export type StateTransitionEvent =
   | { type: "GOTO_NODE"; target_id: string; transition_ms: number }

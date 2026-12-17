@@ -13,6 +13,7 @@ import type { AudioRole } from "../audio/streams.js";
 import {
   createWhitelist,
   type ActiveStateSyncEvent,
+  type AnticipatingEvent,
   type Manifest,
   type ManualOverrideEvent,
   type StateTransitionEvent,
@@ -20,7 +21,7 @@ import {
 } from "@live-presenter/contracts";
 import { UtteranceArbitrator } from "../router/arbitrator.js";
 import { QaRouter } from "../router/qa-router.js";
-import { RouterEngine } from "../router/router-engine.js";
+import { RouterEngine, type RouterCandidate } from "../router/router-engine.js";
 import type { RouterProvider } from "../router/router-provider.js";
 import { TransitionTrace } from "../trace/transition-trace.js";
 import {
@@ -84,6 +85,26 @@ function bytesToInt16Le(bytes: Uint8Array): Int16Array {
     samples[index] = view.getInt16(index * 2, true);
   }
   return samples;
+}
+
+function anticipatingProposal(
+  candidate: RouterCandidate,
+  fallbackConfidence: number
+): AnticipatingEvent {
+  if (candidate.action === "REVEAL_STEP") {
+    return {
+      type: "ANTICIPATING",
+      candidate_action: "REVEAL_STEP",
+      candidate_node_id: candidate.target_id,
+      step_index: candidate.step_index,
+      confidence: candidate.confidence ?? fallbackConfidence
+    };
+  }
+  return {
+    type: "ANTICIPATING",
+    candidate_node_id: candidate.target_id,
+    confidence: candidate.confidence ?? fallbackConfidence
+  };
 }
 
 function isOriginAllowed(
@@ -199,8 +220,8 @@ function acceptWebSocketUpgrade(
 /**
  * Localhost Lane B HTTP + WebSocket server providing:
  * - `/ws/asr-proxy`: server-side credential proxy keeping ASR API keys off browsers
- * - `/ws/session`: contract `0.2.0` state-bus bridge (`LISTENING`, `TRANSCRIPT_UPDATE`,
- *   `ANTICIPATING`, `UNDO_LAST_TRANSITION`, `ACTIVE_STATE_SYNC`, `MANUAL_OVERRIDE`,
+ * - `/ws/session`: contract `0.3.0` state-bus bridge (`LISTENING`, `TRANSCRIPT_UPDATE`,
+ *   `ANTICIPATING` node/step/card proposals, `UNDO_LAST_TRANSITION`, `ACTIVE_STATE_SYNC`, `MANUAL_OVERRIDE`,
  *   `STATE_TRANSITION`)
  * - `GET /health` and `GET /trace` (`R-SC-06` chronological JSON array)
  */
@@ -253,12 +274,8 @@ export async function createLaneBWsServer(
         : frame;
     broadcast(enrichedFrame);
 
-    if (lexical.kind === "PRELOAD" && lexical.result.candidate.action === "GOTO_NODE") {
-      broadcast({
-        type: "ANTICIPATING",
-        candidate_node_id: lexical.result.candidate.target_id,
-        confidence: lexical.result.candidate.confidence ?? 0.9
-      });
+    if (lexical.kind === "PRELOAD") {
+      broadcast(anticipatingProposal(lexical.result.candidate, 0.9));
     } else if (lexical.kind === "UNDO") {
       broadcast({
         type: "UNDO_LAST_TRANSITION",
@@ -281,12 +298,8 @@ export async function createLaneBWsServer(
           startedAtMs: now()
         })
         .then((sem) => {
-          if (sem.kind === "PRELOAD" && sem.result.candidate.action === "GOTO_NODE") {
-            broadcast({
-              type: "ANTICIPATING",
-              candidate_node_id: sem.result.candidate.target_id,
-              confidence: sem.result.candidate.confidence ?? 0.8
-            });
+          if (sem.kind === "PRELOAD") {
+            broadcast(anticipatingProposal(sem.result.candidate, 0.8));
           }
         });
     }
@@ -294,7 +307,26 @@ export async function createLaneBWsServer(
 
   const unbindQaTranscript = options.qaAsrProvider?.onTranscript((frame) => {
     broadcast(frame);
-    qaRouter.evaluateTranscript(frame, { role: "mic_qa" });
+    const qaResult = qaRouter.evaluateTranscript(frame, { role: "mic_qa" });
+    if (qaResult.kind === "PRELOAD_QA") {
+      broadcast({
+        type: "ANTICIPATING",
+        candidate_action: "SHOW_QA_CARD",
+        candidate_qa_id: qaResult.candidate.target_id,
+        confidence: qaResult.candidate.confidence
+      });
+    } else if (
+      frame.is_final &&
+      qaResult.kind === "OFF_INVENTORY" &&
+      qaResult.resolution === "FALLBACK_CARD"
+    ) {
+      broadcast({
+        type: "ANTICIPATING",
+        candidate_action: "SHOW_QA_CARD",
+        candidate_qa_id: qaResult.fallbackCandidate.target_id,
+        confidence: qaResult.fallbackCandidate.confidence
+      });
+    }
   });
 
   const handleInboundSessionJson = (rawText: string): void => {

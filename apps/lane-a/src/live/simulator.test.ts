@@ -29,7 +29,13 @@ describe("scenarios", () => {
   it("every target exists in the manifest", () => {
     for (const s of scenarios)
       for (const { action } of s.timeline) {
-        if (action.type === "event" && action.event.type === "ANTICIPATING") expect(whitelist.hasNode(action.event.candidate_node_id)).toBe(true);
+        if (action.type === "event" && action.event.type === "ANTICIPATING") {
+          if ("candidate_node_id" in action.event) {
+            expect(whitelist.hasNode(action.event.candidate_node_id)).toBe(true);
+          } else {
+            expect(whitelist.hasQaCard(action.event.candidate_qa_id)).toBe(true);
+          }
+        }
         if (action.type === "propose" && action.intent.type === "goto") expect(whitelist.hasNode(action.intent.nodeId)).toBe(true);
         if (action.type === "propose" && action.intent.type === "show_qa") expect(whitelist.hasQaCard(action.intent.qaId)).toBe(true);
       }
@@ -66,9 +72,11 @@ describe("scenarios", () => {
     expect(byId("negated").timeline.every((t) => t.action.type === "event")).toBe(true);
   });
   it("corrected replaces one candidate with another", () => {
-    const ant = events("corrected").filter((x) => x.type === "ANTICIPATING");
+    const ant = events("corrected")
+      .filter((x) => x.type === "ANTICIPATING")
+      .map((x) => ("candidate_node_id" in x ? x.candidate_node_id : x.candidate_qa_id));
     expect(ant).toHaveLength(2);
-    expect(ant[0]!.candidate_node_id).not.toBe(ant[1]!.candidate_node_id);
+    expect(ant[0]).not.toBe(ant[1]);
   });
 });
 

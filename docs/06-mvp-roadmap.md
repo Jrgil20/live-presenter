@@ -19,7 +19,7 @@ Working style: use coding agents (Claude Code / OpenCode / agy) under human arch
 ### First 20 minutes — shared contract
 
 1. Review [`03-data-contracts.md`](./03-data-contracts.md) and [`examples/manifest.example.json`](../examples/manifest.example.json).
-2. Verify the [resolved contract questions](./07-open-questions-and-risks.md) against version `0.2.0`. Replay partial and final `TRANSCRIPT_UPDATE` messages and the `ACTIVE_STATE_SYNC` feedback path.
+2. Verify the [resolved contract questions](./07-open-questions-and-risks.md) against version `0.3.0`. Replay partial and final `TRANSCRIPT_UPDATE` messages and the `ACTIVE_STATE_SYNC` feedback path.
 3. Review the D3 candidate binding below before integrating. Keep the agreed wire format frozen unless both owners approve a contract change (R-SC-02, R-SC-03).
 
 ### Lane ownership
@@ -37,14 +37,14 @@ D1–D6 below are roadmap labels. The [joint decision ledger](./10-ai-usage.md) 
 
 | Plan | Owner | Decision and acceptance check |
 | --- | --- | --- |
-| D1 · Events | Both | Use flat `type` messages from contract 0.2.0. Map internal `ADVANCE_NODE` to `GOTO_NODE` and “siguiente punto” to `REVEAL_STEP`. Reconcile partials and finals by `segment_id`. |
+| D1 · Events | Both | Use flat `type` messages from contract 0.3.0 (additive proposals over 0.2.0). Map internal `ADVANCE_NODE` to `GOTO_NODE` and “siguiente punto” to `REVEAL_STEP`. Reconcile partials and finals by `segment_id`. |
 | D2 · Copilot and optional guided mode | Jean | Default to Copilot. Verbal advances preload privately and require confirmation. In guided mode only a step within the current node may advance after a visible, cancelable ~400 ms countdown. Topic jumps and Q&A cards always require confirmation. Intentional undo and manual controls remain immediate in both modes (R-RT-09). |
 | D3 · Candidate and confirmed state | Both | The HUD owns the confirmed view. Bind each preview to a unique `candidate_id`, action, target, step if applicable and originating `state_version`. Accept once and reject replaced, canceled or stale proposals. A dismiss restores the underlying node and step. On reload the projector requests the last confirmed view. |
 | D4 · Approval | Jean | Preview all nodes, animated reveals and cards with their facts, units, periods and sources. Block missing assets. Record `meta.approved`, `approved_by` and `approved_at`. Store a local SHA-256 fingerprint of the canonical inventory and referenced asset contents at approval. On load, recompute it and require fresh approval after any mismatch or missing record. |
 | D5 · Audio and routing | Jesús | Follow ledger `D-06` and the implementation details below. Test providers on identical bilingual utterances. Prioritize correct suggestions and abstention. |
 | D6 · Transport and timing | Both | WebSocket links Lane B to the HUD. Two same-origin windows on one computer use BroadcastChannel for `/hud` and `/stage`. Defer the phone. Keep manual controls available offline. Voice suggestions over 900 ms are acceptable if still relevant. Never expire or reject a suggestion solely at 900 ms. |
 
-**D3 integration boundary.** Contract 0.2.0 carries `candidate_node_id` and confidence in `ANTICIPATING`. It does not carry a proposal ID, step or card binding. Keep preview identity local when the HUD knows the full action. Never infer a missing target from a node-only preview. For remote step or card proposals, agree on an additive extension before enabling them and update the ADR, schema, example and contract together. After a confirmed change, send `ACTIVE_STATE_SYNC` with an increasing version to Lane B. Private previews never reach the projector.
+**D3 integration boundary.** Contract `0.3.0` keeps the legacy node-jump `ANTICIPATING` shape (`candidate_node_id` + `confidence`) and adds additive `candidate_action` proposals for `REVEAL_STEP` (`candidate_node_id` + `step_index`) and `SHOW_QA_CARD` (`candidate_qa_id`), together with `confidence` (`D-08`, 2026-12-16). Preview identity and `state_version` stay local to the HUD; never infer a missing target. Lane A validates target/step against the whitelist and follows Accept-to-Advance; only the active node's next pending step in guided mode gets the visible ~400 ms countdown. After a confirmed change, send `ACTIVE_STATE_SYNC` with an increasing version to Lane B. Private previews never reach the projector.
 
 **D5 implementation baseline** (R-AU-01 through R-AU-07, R-RT-01 through R-RT-11, R-CI-02 and R-CI-03)
 
@@ -68,7 +68,7 @@ The time boxes are planning estimates. Task IDs indicate dependencies, not a req
 
 | Task | Owner | Needs | Completion check |
 | --- | --- | --- | --- |
-| [ ] S1 · Verify shared baseline | Both | D1, D3 | Replay the 0.2.0 examples and run `python3 scripts/check_contracts.py`. Document any required wire extension before integrating affected actions. |
+| [ ] S1 · Verify shared baseline | Both | D1, D3 | Replay the 0.3.0 examples and run `python3 scripts/check_contracts.py`. Document any required wire extension before integrating affected actions. |
 | [x] S2 · Bootstrap Lane A | Jean | S1 | Add React and strict TypeScript under `apps/lane-a` in the existing pnpm workspace. Share run and test commands. Coordinate lockfile edits with Jesús. |
 | [ ] S3 · Approve demo content | Jean, both review | S1, D4 | Resolve the missing [example assets](../examples/manifest.example.json). Verify that changing a referenced image without changing its URL invalidates approval. (The four images exist and the invalidation is verified in `approval.test.ts`; review by both owners pending.) |
 

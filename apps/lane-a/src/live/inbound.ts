@@ -1,5 +1,5 @@
 import type { WsEvent } from "@live-presenter/contracts";
-import type { TranscriptSegment } from "../types";
+import type { ProposableIntent, TranscriptSegment } from "../types";
 
 type Obj = Record<string, unknown>;
 
@@ -30,8 +30,28 @@ function validate(o: Obj): boolean {
   switch (o["type"]) {
     case "LISTENING":
       return shape(o, { rms_level: unit });
-    case "ANTICIPATING":
+    case "ANTICIPATING": {
+      if (Object.hasOwn(o, "candidate_action")) {
+        const action = o["candidate_action"];
+        if (action === "REVEAL_STEP") {
+          return shape(o, {
+            candidate_action: (v) => v === "REVEAL_STEP",
+            candidate_node_id: str,
+            step_index: int,
+            confidence: unit
+          });
+        }
+        if (action === "SHOW_QA_CARD") {
+          return shape(o, {
+            candidate_action: (v) => v === "SHOW_QA_CARD",
+            candidate_qa_id: str,
+            confidence: unit
+          });
+        }
+        return false;
+      }
       return shape(o, { candidate_node_id: str, confidence: unit });
+    }
     case "GOTO_NODE":
     case "SHOW_QA_CARD":
       return shape(o, { target_id: str, transition_ms: ms });
@@ -60,7 +80,7 @@ function validate(o: Obj): boolean {
   }
 }
 
-/** Validates one WebSocket frame against contract 0.2.0. Null when malformed. */
+/** Validates one WebSocket frame against contract 0.3.0. Null when malformed. */
 export function parseFrame(data: unknown): WsEvent | null {
   if (typeof data !== "string") return null;
   try {
@@ -75,7 +95,7 @@ export function parseFrame(data: unknown): WsEvent | null {
 export type InboundEffect =
   | { type: "pulse"; level: number }
   | { type: "transcript"; segment: TranscriptSegment }
-  | { type: "propose"; nodeId: string; confidence: number }
+  | { type: "propose"; intent: ProposableIntent; confidence: number }
   | { type: "undo" }
   | { type: "ignored"; eventType: WsEvent["type"] };
 
@@ -95,7 +115,24 @@ export function interpret(event: WsEvent): InboundEffect {
         }
       };
     case "ANTICIPATING":
-      return { type: "propose", nodeId: event.candidate_node_id, confidence: event.confidence };
+      if ("candidate_action" in event) {
+        return event.candidate_action === "REVEAL_STEP"
+          ? {
+              type: "propose",
+              intent: { type: "reveal", nodeId: event.candidate_node_id, stepIndex: event.step_index },
+              confidence: event.confidence
+            }
+          : {
+              type: "propose",
+              intent: { type: "show_qa", qaId: event.candidate_qa_id },
+              confidence: event.confidence
+            };
+      }
+      return {
+        type: "propose",
+        intent: { type: "goto", nodeId: event.candidate_node_id },
+        confidence: event.confidence
+      };
     case "UNDO_LAST_TRANSITION":
       return { type: "undo" };
     default:
