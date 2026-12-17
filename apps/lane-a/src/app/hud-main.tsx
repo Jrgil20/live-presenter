@@ -19,7 +19,8 @@ function startSession(): { controller: HudController; stop(): void } {
     manifest,
     whitelist,
     channel,
-    sendSync: LANE_B_URL ? (event) => link?.send(event) : null
+    sendSync: LANE_B_URL ? (event) => link?.send(event) : null,
+    sendTrace: LANE_B_URL ? (event) => link?.sendTrace(event) : null
   });
   if (LANE_B_URL) {
     link = openLaneBLink(LANE_B_URL, { onEvent: controller.receive, onStatus: controller.setLink });

@@ -1,4 +1,4 @@
-import type { Manifest, Whitelist, WsEvent } from "../contracts";
+import type { Manifest, StateTransitionEvent, Whitelist, WsEvent } from "../contracts";
 import type { KeyCommand } from "../core/keyboard";
 import { applyIntent, createSession, toActiveStateSync } from "../core/session";
 import { loadTemplateId, loadView, saveTemplateId, saveView, type HudChannel } from "../core/window-sync";
@@ -59,9 +59,17 @@ export interface HudControllerOptions {
   channel: HudChannel;
   /** Null when no Lane B address is configured. */
   sendSync: LaneBLink["send"] | null;
+  /** Optional Lane B `/trace` sink; absent in local-only tests/modes. */
+  sendTrace?: LaneBLink["sendTrace"] | null;
 }
 
-export function createHudController({ manifest, whitelist, channel, sendSync }: HudControllerOptions): HudController {
+export function createHudController({
+  manifest,
+  whitelist,
+  channel,
+  sendSync,
+  sendTrace
+}: HudControllerOptions): HudController {
   const presentationId = manifest.meta.presentation_id;
   const firstNode = manifest.nodes[0];
   if (!firstNode) throw new Error("Manifest has no nodes");
@@ -103,10 +111,18 @@ export function createHudController({ manifest, whitelist, channel, sendSync }: 
   };
 
   const intent = (next: Intent) => {
+    const previousTraceLength = state.session.trace.length;
     const result = applyIntent(state.session, next, whitelist, Date.now());
     if (!result.ok) {
       set({ notice: REJECTIONS[result.reason] });
       return;
+    }
+    const transition: StateTransitionEvent | undefined =
+      result.session.trace.length > previousTraceLength
+        ? result.session.trace[result.session.trace.length - 1]
+        : undefined;
+    if (transition !== undefined) {
+      sendTrace?.(transition);
     }
     // Any change makes the pending proposal stale.
     setProposal(null);

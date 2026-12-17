@@ -159,6 +159,26 @@ describe("openLaneBLink", () => {
     expect(statuses.at(-1)).toBe("connecting");
   });
 
+  it("sends executed transitions while online and never replays them on reconnect", () => {
+    const { link } = setup();
+    const goto = { type: "GOTO_NODE", target_id: "node_metrics", transition_ms: 450 } as const;
+    link.sendTrace(goto);
+    const ws = FakeWS.all[0]!;
+    expect(ws.sent).toEqual([]);
+    ws.open();
+    link.sendTrace(goto);
+    expect(ws.sent.map((s) => JSON.parse(s))).toEqual([goto]);
+    link.send(sync(1));
+    ws.drop();
+    vi.advanceTimersByTime(500);
+    const ws2 = FakeWS.all[1]!;
+    ws2.open();
+    expect(ws2.sent.map((s) => JSON.parse(s))).toEqual([sync(1)]);
+    link.close();
+    link.sendTrace({ type: "REVEAL_STEP", target_id: "node_arch", step_index: 1, transition_ms: 450 });
+    expect(ws2.sent.map((s) => JSON.parse(s))).toEqual([sync(1)]);
+  });
+
   it("does not throw if send itself throws", () => {
     const { link } = setup();
     const ws = FakeWS.all[0]!;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { ActiveStateSyncEvent } from "../contracts";
+import type { ActiveStateSyncEvent, StateTransitionEvent } from "../contracts";
 import { manifest, whitelist } from "../manifest";
 import type { ConfirmedView } from "../types";
 import { createHudController } from "./hud-controller";
@@ -8,18 +8,20 @@ function setup() {
   const views: ConfirmedView[] = [];
   const pulses: number[] = [];
   const synced: ActiveStateSyncEvent[] = [];
+  const traces: StateTransitionEvent[] = [];
   const templates: string[] = [];
   const controller = createHudController({
     manifest,
     whitelist,
     channel: { publishView: (v) => views.push(v), publishPulse: (p) => pulses.push(p), publishTemplate: (id) => templates.push(id), close() {} },
-    sendSync: (event) => synced.push(event)
+    sendSync: (event) => synced.push(event),
+    sendTrace: (event) => traces.push(event)
   });
   const shown = () => {
     const { nodeId, stepIndex, qaId } = views.at(-1)!;
     return [nodeId, stepIndex, qaId];
   };
-  return { controller, views, pulses, synced, templates, shown };
+  return { controller, views, pulses, synced, traces, templates, shown };
 }
 
 beforeEach(() => {
@@ -128,6 +130,22 @@ test("a HUD reload resumes the view with a higher version", () => {
   const second = setup();
   expect(second.shown()).toEqual(["node_arch", 1, null]);
   expect(second.views[0]!.stateVersion).toBeGreaterThan(before.stateVersion);
+});
+
+test("executed transitions are forwarded to Lane B trace in order, without pin/dismiss/undo noise", () => {
+  const { controller, traces } = setup();
+  controller.key({ type: "goto_index", index: 2 });
+  controller.key({ type: "next" });
+  controller.key({ type: "qa_index", index: 0 });
+  controller.key({ type: "next" });
+  expect(traces).toEqual([
+    { type: "GOTO_NODE", target_id: "node_arch", transition_ms: 450 },
+    { type: "REVEAL_STEP", target_id: "node_arch", step_index: 1, transition_ms: 450 },
+    { type: "SHOW_QA_CARD", target_id: "qa_latency", transition_ms: 450 }
+  ]);
+  controller.actions.intent({ type: "toggle_pin" });
+  controller.key({ type: "undo" });
+  expect(traces).toHaveLength(3);
 });
 
 test("changing the template leaves the view and Lane B alone, and survives a reload", () => {

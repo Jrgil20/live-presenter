@@ -121,10 +121,10 @@ Each behaviour starts with a failing test. Handoff includes the failing and pass
 
 ## Open with Jesús
 
-1. `active_step_index` counts revealed steps, so it is also the index of the next one. Lane B's router and the example agree on this, but the contract docs do not say it. Lane A keeps a position internally and converts it when sending. Add the definition to `docs/03-data-contracts.md`.
+1. `active_step_index` counts revealed steps, so it is also the index of the next one. Lane B's router and the example agree on this, but the contract docs did not say it. Lane A keeps a position internally and converts it when sending. **Resolved 2026-12-16:** definition added to `docs/03-data-contracts.md`.
 2. Moving the shared types to `packages/contracts`. Until then Lane A re-exports them from Lane B in one file.
 3. Remote step and card proposals need an additive contract extension. Until then "siguiente punto" by voice and `mic_qa` questions cannot reach the HUD as proposals. Checked on 2026-12-16 against the Lane B server with simulated transcripts: jumps and undo arrive, these two do not.
-4. The Lane B trace records `GOTO_NODE`, `REVEAL_STEP` and `SHOW_QA_CARD` frames from the HUD. The HUD sends only `ACTIVE_STATE_SYNC`, so `/trace` stays empty.
+4. The Lane B trace records `GOTO_NODE`, `REVEAL_STEP` and `SHOW_QA_CARD` frames from the HUD. The HUD sent only `ACTIVE_STATE_SYNC`, so `/trace` stayed empty. **Resolved 2026-12-16:** the HUD now forwards each executed transition to Lane B while online (`LaneBLink.sendTrace`), and Lane B's `/ws/session` records it in `/trace`.
 5. Who captures the microphone in the browser and streams it to `/ws/session`.
 6. Where the chosen template is stored, if it should travel with the talk.
 

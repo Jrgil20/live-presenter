@@ -1,10 +1,12 @@
-import type { ActiveStateSyncEvent, WsEvent } from "../contracts";
+import type { ActiveStateSyncEvent, StateTransitionEvent, WsEvent } from "../contracts";
 import type { LinkStatus } from "../types";
 import { parseFrame } from "./inbound";
 
 export interface LaneBLink {
   /** Offline: keeps only the newest state and sends it on reconnect. */
   send(event: ActiveStateSyncEvent): void;
+  /** Sends an executed transition for `/trace` while online; not replayed on reconnect. */
+  sendTrace(event: StateTransitionEvent): void;
   close(): void;
 }
 
@@ -84,6 +86,14 @@ export function openLaneBLink(
       if (closed) return;
       latest = event;
       if (socket && socket.readyState === OPEN) push(socket);
+    },
+    sendTrace(event) {
+      if (closed || !socket || socket.readyState !== OPEN) return;
+      try {
+        socket.send(JSON.stringify(event));
+      } catch {
+        // Trace is best-effort; state sync remains authoritative.
+      }
     },
     close() {
       closed = true;
