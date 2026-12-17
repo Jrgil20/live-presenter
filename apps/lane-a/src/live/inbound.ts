@@ -1,0 +1,113 @@
+import type { WsEvent } from "../contracts";
+import type { TranscriptSegment } from "../types";
+
+type Obj = Record<string, unknown>;
+
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const str = (v: unknown): v is string => typeof v === "string" && v.length > 0;
+const num = (v: unknown, min: number, max = Infinity): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+const int = (v: unknown): v is number => num(v, 0) && Number.isInteger(v);
+
+type Check = (v: unknown) => boolean;
+
+/** Required keys must pass, optional keys pass when present, unknown keys fail. */
+function shape(o: Obj, required: Record<string, Check>, optional: Record<string, Check> = {}): boolean {
+  return (
+    Object.keys(o).every((k) => k === "type" || k in required || k in optional) &&
+    Object.entries(required).every(([k, f]) => k in o && f(o[k])) &&
+    Object.entries(optional).every(([k, f]) => !(k in o) || f(o[k]))
+  );
+}
+
+const text: Check = (v) => typeof v === "string";
+const bool: Check = (v) => typeof v === "boolean";
+const ms: Check = (v) => num(v, 0);
+const unit: Check = (v) => num(v, 0, 1);
+
+function validate(o: Obj): boolean {
+  switch (o["type"]) {
+    case "LISTENING":
+      return shape(o, { rms_level: unit });
+    case "ANTICIPATING":
+      return shape(o, { candidate_node_id: str, confidence: unit });
+    case "GOTO_NODE":
+    case "SHOW_QA_CARD":
+      return shape(o, { target_id: str, transition_ms: ms });
+    case "REVEAL_STEP":
+      return shape(o, { target_id: str, step_index: int, transition_ms: ms });
+    case "PIN_NODE":
+    case "FORCE_GOTO":
+      return shape(o, { target_id: str });
+    case "DISMISS_QA":
+    case "UNDO_LAST_TRANSITION":
+      return shape(o, {}, { target_id: str });
+    case "TRANSCRIPT_UPDATE":
+      return shape(
+        o,
+        { segment_id: str, text, is_final: bool, language: (v) => typeof v === "string" && v.length >= 2 },
+        { active_phrases: (v) => Array.isArray(v) && v.every(str) }
+      );
+    case "ACTIVE_STATE_SYNC":
+      return shape(
+        o,
+        { state_version: int, active_node_id: str, active_step_index: int, pinned: bool },
+        { active_qa_id: str, undo_node_id: str }
+      );
+    default:
+      return false;
+  }
+}
+
+/** Validates one WebSocket frame against contract 0.2.0. Null when malformed. */
+export function parseFrame(data: unknown): WsEvent | null {
+  if (typeof data !== "string") return null;
+  try {
+    const parsed: unknown = JSON.parse(data);
+    // The checks above mirror WsEvent, so the cast only follows them.
+    return isObj(parsed) && validate(parsed) ? (parsed as WsEvent) : null;
+  } catch {
+    return null;
+  }
+}
+
+export type InboundEffect =
+  | { type: "pulse"; level: number }
+  | { type: "transcript"; segment: TranscriptSegment }
+  | { type: "propose"; nodeId: string; confidence: number }
+  | { type: "undo" }
+  | { type: "ignored"; eventType: WsEvent["type"] };
+
+export function interpret(event: WsEvent): InboundEffect {
+  switch (event.type) {
+    case "LISTENING":
+      return { type: "pulse", level: event.rms_level };
+    case "TRANSCRIPT_UPDATE":
+      return {
+        type: "transcript",
+        segment: {
+          segmentId: event.segment_id,
+          text: event.text,
+          isFinal: event.is_final,
+          language: event.language,
+          activePhrases: event.active_phrases ?? []
+        }
+      };
+    case "ANTICIPATING":
+      return { type: "propose", nodeId: event.candidate_node_id, confidence: event.confidence };
+    case "UNDO_LAST_TRANSITION":
+      return { type: "undo" };
+    default:
+      return { type: "ignored", eventType: event.type };
+  }
+}
+
+const MAX_SEGMENTS = 50;
+
+/** Replaces by segment id, ignores partials after a final, keeps the newest 50. */
+export function mergeSegment(segments: TranscriptSegment[], next: TranscriptSegment): TranscriptSegment[] {
+  const i = segments.findIndex((s) => s.segmentId === next.segmentId);
+  if (i < 0) return [...segments, next].slice(-MAX_SEGMENTS);
+  if (segments[i]?.isFinal && !next.isFinal) return segments;
+  return segments.map((s, j) => (j === i ? next : s));
+}

@@ -6,7 +6,7 @@ Real-time AI presentation copilot: a pre-compiled scene graph plus a semantic ro
 
 ## Status
 
-Contracts and initial Lane B audio/ASR/router implementation exist (2026-12-16); Lane A surfaces are not scaffolded yet. The original proposal is preserved verbatim in `docs/00-proposal-original.md`; structured specs live in `docs/` and normative agent rules in `rules/`.
+First slices of both lanes exist and are not connected yet (2026-12-16); see `STATUS.md`. The original proposal is preserved verbatim in `docs/00-proposal-original.md`; structured specs live in `docs/` and normative agent rules in `rules/`.
 
 ## Start here
 
@@ -66,12 +66,13 @@ Detailed in `rules/`; when in conflict, the rule file wins.
 
 ## Verification before finishing
 
-Lane B code lives in `apps/lane-b/` (Lane A is not scaffolded yet). After any change:
+After any change:
 
 ```bash
-pnpm --filter @live-presenter/lane-b typecheck
-pnpm --filter @live-presenter/lane-b test
 python3 scripts/check_contracts.py
+pnpm -r typecheck
+pnpm -r test
+pnpm --filter @live-presenter/lane-a build
 ```
 
-All three commands must exit 0.
+All must exit 0.

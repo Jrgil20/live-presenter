@@ -1,0 +1,23 @@
+:root {
+  --stage-bg: #eef1f0;
+  --stage-surface: #ffffff;
+  --stage-ink: #14201f;
+  --stage-muted: #52605e;
+  --stage-line: #c3ccca;
+  --stage-accent: #b8340f;
+
+  --hud-bg: #111817;
+  --hud-surface: #1b2523;
+  --hud-ink: #eaf0ee;
+  --hud-muted: #a3b1ae;
+  --hud-line: #34413e;
+  --hud-accent: #ff9a76;
+
+  --font: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); }
+body[data-window="stage"] { background: var(--stage-bg); color: var(--stage-ink); overflow: hidden; }
+body[data-window="hud"] { background: var(--hud-bg); color: var(--hud-ink); }
