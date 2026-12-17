@@ -69,8 +69,8 @@ The time boxes are planning estimates. Task IDs indicate dependencies, not a req
 | Task | Owner | Needs | Completion check |
 | --- | --- | --- | --- |
 | [ ] S1 · Verify shared baseline | Both | D1, D3 | Replay the 0.2.0 examples and run `python3 scripts/check_contracts.py`. Document any required wire extension before integrating affected actions. |
-| [ ] S2 · Bootstrap Lane A | Jean | S1 | Add React and strict TypeScript under `apps/lane-a` in the existing pnpm workspace. Share run and test commands. Coordinate lockfile edits with Jesús. |
-| [ ] S3 · Approve demo content | Jean, both review | S1, D4 | Resolve the missing [example assets](../examples/manifest.example.json). Verify that changing a referenced image without changing its URL invalidates approval. |
+| [x] S2 · Bootstrap Lane A | Jean | S1 | Add React and strict TypeScript under `apps/lane-a` in the existing pnpm workspace. Share run and test commands. Coordinate lockfile edits with Jesús. |
+| [ ] S3 · Approve demo content | Jean, both review | S1, D4 | Resolve the missing [example assets](../examples/manifest.example.json). Verify that changing a referenced image without changing its URL invalidates approval. (The four images exist and the invalidation is verified in `approval.test.ts`; review by both owners pending.) |
 
 #### Parallel work (20–180 min)
 
@@ -78,11 +78,11 @@ Jean owns A1–A5. Jesús owns B1–B6. Jean can simulate from the [event sequen
 
 | Task | Needs | Completion check |
 | --- | --- | --- |
-| [ ] A1 · Jean · Stage and private HUD | S2 | Open two windows. Render the four topics and pending steps. Keep controls, transcript and candidate previews off the projector. |
-| [ ] A2 · Manual navigation | A1 | Starting with keyboard simulation, test nodes 1–4, Q1–Q3, dismiss, pin, force and undo via button, Z and Backspace. Return from a card to the exact reveal. |
-| [ ] A3 · Confirmation | A2, D2, D3 | Verify only a local step can auto-advance. Simulate a partial correction and a late result after undo. Only the accepted target appears once. Test cancellation during the visible guided countdown. |
-| [ ] A4 · Window sync | A2, D6 | Use BroadcastChannel on one computer. Reload the projector mid-card and recover the confirmed view without leaking the HUD. |
-| [ ] A5 · Animation and accessibility | A1, S3 | Preload assets. Exercise listening pulse, interruptible camera moves and staggered reveals. Check reduced motion and legibility on the target display (R-UI-01 through R-UI-06). |
+| [x] A1 · Jean · Stage and private HUD | S2 | Open two windows. Render the four topics and pending steps. Keep controls, transcript and candidate previews off the projector. (Verified 2026-12-16 in `apps/lane-a`: `Stage.test.tsx`, `Hud.test.tsx` and Chrome.) |
+| [x] A2 · Manual navigation | A1 | Starting with keyboard simulation, test nodes 1–4, Q1–Q3, dismiss, pin, force and undo via button, Z and Backspace. Return from a card to the exact reveal. (Verified 2026-12-16 in `apps/lane-a`: `session.test.ts`, `keyboard.test.ts` and Chrome.) |
+| [x] A3 · Confirmation | A2, D2, D3 | Verify only a local step can auto-advance. Simulate a partial correction and a late result after undo. Only the accepted target appears once. Test cancellation during the visible guided countdown. (Verified 2026-12-16 in `apps/lane-a`: `proposals.test.ts`, `hud-controller.test.ts` and simulated events.) |
+| [x] A4 · Window sync | A2, D6 | Use BroadcastChannel on one computer. Reload the projector mid-card and recover the confirmed view without leaking the HUD. (Verified 2026-12-16 in `apps/lane-a`: `window-sync.test.ts` and Chrome.) |
+| [ ] A5 · Animation and accessibility | A1, S3 | Preload assets. Exercise listening pulse, interruptible camera moves and staggered reveals. Check reduced motion and legibility on the target display (R-UI-01 through R-UI-06). (Everything except legibility on the target display is verified in Chrome.) |
 | [x] B1 · Jesús · Label transcript cases | S1 | Include literal triggers, paraphrases, negation, mixed Spanish/English, rhetorical questions and unknown topics. Label expected actions and abstentions before tuning. (Verified in `apps/lane-b/src/router/labeled-corpus.ts` and `lexical-corpus.test.ts`.) |
 | [x] B2 · Inventory gate | S1 | Check approved inventory and validate node, step bounds and card targets for manual and inferred actions. Reject an unknown ID and an out-of-range step without changing the display (R-CI-03). (Verified across `Whitelist`, `RouterEngine`, `QaRouter` and `TransitionTrace`.) |
 | [x] B3 · Lexical routing | B1, B2, D2 | Replay partial and final transcripts. Reject “aún no veamos los números” and deduplicate repeated partials. Test a genuine undo and a quoted “volver atrás”. (Verified in `lexical.ts`, `router-engine.ts` and `lexical-corpus.test.ts`.) |
@@ -103,15 +103,15 @@ If live ASR is blocked, rehearse the same path with captured events and mark I1 
 ### Definition of done (MVP draft)
 
 - [ ] Approved manifest with 4 topic nodes, 3 Q&A cards, `domain_context`, `glossary_bias` and the three §11.3 voice triggers.
-- [ ] Public screen renders nodes with 2D-first transitions (150–250 ms) and respects `prefers-reduced-motion`.
+- [x] Public screen renders nodes with 2D-first transitions (150–250 ms) and respects `prefers-reduced-motion`.
 - [ ] `LISTENING` micro-pulse, private HUD `ANTICIPATING`, confirmed `TRANSITIONING` camera flight + staggered step reveal.
 - [ ] `mic_presenter` voice drives node/step candidates; `HOLD`/`UNKNOWN` produces zero public change.
-- [ ] Accept-to-Advance confirmation works in HUD; guided mode only auto-reveals local steps after a visible, cancelable ~400 ms countdown.
+- [x] Accept-to-Advance confirmation works in HUD; guided mode only auto-reveals local steps after a visible, cancelable ~400 ms countdown.
 - [ ] `UNDO_LAST_TRANSITION` works via `Z`/`Backspace`, HUD button and "volver atrás"; reverted node blacklisted 8–10 s.
 - [ ] Q&A card shows via `mic_qa` push-to-talk or manual HUD trigger (`Q1..Q3`); off-inventory question never creates new visuals.
-- [ ] Non-whitelisted target is rejected.
-- [ ] Keyboard fallback (`1..4`, `Q1..Q3`, `Z`/`Backspace`) works with network/ASR disabled.
-- [ ] Public screen and HUD windows sync via `BroadcastChannel`.
+- [x] Non-whitelisted target is rejected.
+- [x] Keyboard fallback (`1..4`, `Q1..Q3`, `Z`/`Backspace`) works with network/ASR disabled.
+- [x] Public screen and HUD windows sync via `BroadcastChannel`.
 - [ ] Trace array of executed `STATE_TRANSITION` events is saved to console/JSON.
 
 ## Deferred debt (do not pull into the afternoon)

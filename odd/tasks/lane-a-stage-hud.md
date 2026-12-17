@@ -16,7 +16,7 @@ Owner: Jean. Covers S2 and A1 to A5 of the [roadmap](../../docs/06-mvp-roadmap.m
 
 Jean can rehearse the whole demo with a keyboard and no microphone: two windows, approved content, confirmed navigation, exact return after a question. Simulated Lane B events exercise the private candidate flow.
 
-Non-goals: phone HUD, remote step or card proposals, WebGL, live generation, changes to Lane B or to the wire contract.
+Non-goals: phone HUD, remote step or card proposals, custom templates, live generation, changes to Lane B or to the wire contract.
 
 ## Approaches considered
 
@@ -80,14 +80,25 @@ Keys are ignored while typing in a field, with Ctrl, Cmd or Alt held, and on aut
 
 ### Motion
 
-- Camera: one interruptible spring, stiffness 120, damping 20. Content fades take 150 to 250 ms with a 75 ms stagger.
+- Camera: one interruptible spring per axis, stiffness 120, damping 20, shared by the text and the WebGL objects. Content fades take 150 to 250 ms with a 75 ms stagger.
 - All nodes stay mounted. Distant ones are hidden from assistive technology.
 - Reduced motion: no camera flight, no stagger, no pulse. A 150 ms fade replaces them.
 - Only `transform` and `opacity` animate.
+- Every topic is drawn once before the stage goes live, so the first jump does not stall (R-UI-06).
 
 ### Look
 
-Assumption, pending Jean's review: light, quiet stage for legibility on a projector in a lit room, with one accent colour; dark HUD for a dim lectern. All values live in `src/tokens.css`.
+The stage has 15 templates in `src/templates`. Each one sets colours, type, one of seven compositions and a 3D object per kind of topic. `stage.css` holds the rules they share.
+
+- All text is HTML. WebGL only adds objects, bars and the network behind it, as ADR 0004 allows. Without WebGL, or if it fails mid-talk, the same content stays on screen.
+- The speaker picks a template in the HUD. It is a private list, and the choice shows on stage at once. Topic, step and card stay as they were.
+- The HUD sends only the template id. The stage ignores an id it does not know.
+- The choice is stored in the browser per presentation. It is not part of the manifest or of the approval. Saving it with the talk needs a contract change.
+- The compositions fit a heading plus one or two steps. Other topics use a plain two-column layout without the 3D object.
+- Charts with up to four non-negative values are columns. Anything else is drawn as rows.
+- `tilt_deg` is not applied, because text always faces the audience.
+
+The HUD is dark for a dim lectern. Its colours live in `src/tokens.css`.
 
 ### Approval
 
@@ -101,7 +112,7 @@ Each module owns its folder under `apps/lane-a/src` and edits nothing else. Sign
 | --- | --- | --- | --- |
 | 1 | Core | `core/` | `applyIntent`, sync mapping, window channel, saved view, key mapping |
 | 2 | Live link | `live/` | Inbound validation, proposals, transcript, WebSocket client, simulator |
-| 3 | Stage | `stage/` | Camera, nodes, edges, card overlay, pulse |
+| 3 | Stage | `stage/`, `templates/` | Camera, nodes, edges, card overlay, pulse |
 | 4 | Inventory | `inventory/`, `public/assets/` | Step and card content, 4 images, fingerprint, approval screen |
 | 5 | HUD | `hud/` | Map, proposal panel, transcript, steps, controls |
 | - | Integration | `app/`, entry pages | Store, wiring, audit, browser check |
@@ -112,7 +123,10 @@ Each behaviour starts with a failing test. Handoff includes the failing and pass
 
 1. `active_step_index` counts revealed steps, so it is also the index of the next one. Lane B's router and the example agree on this, but the contract docs do not say it. Lane A keeps a position internally and converts it when sending. Add the definition to `docs/03-data-contracts.md`.
 2. Moving the shared types to `packages/contracts`. Until then Lane A re-exports them from Lane B in one file.
-3. Remote step and card proposals need an additive contract extension. Until then "siguiente punto" by voice cannot reach the HUD as a proposal.
+3. Remote step and card proposals need an additive contract extension. Until then "siguiente punto" by voice and `mic_qa` questions cannot reach the HUD as proposals. Checked on 2026-12-16 against the Lane B server with simulated transcripts: jumps and undo arrive, these two do not.
+4. The Lane B trace records `GOTO_NODE`, `REVEAL_STEP` and `SHOW_QA_CARD` frames from the HUD. The HUD sends only `ACTIVE_STATE_SYNC`, so `/trace` stays empty.
+5. Who captures the microphone in the browser and streams it to `/ws/session`.
+6. Where the chosen template is stored, if it should travel with the talk.
 
 ## Acceptance
 
@@ -121,4 +135,7 @@ Each behaviour starts with a failing test. Handoff includes the failing and pass
 - [x] Browser: reloading the stage with a card open recovers it. A pending proposal changes nothing on stage.
 - [x] Browser: reduced motion has no camera flight.
 
-Checked on 2026-12-16 in Chrome on one laptop, with both windows on the same page. Still to check: two physical displays, the target projector, a screen reader, and a real Lane B connection.
+- [x] Browser: the 15 templates show the four topics and two cards at 1920 x 1080 without clipping or console errors.
+- [x] Browser: changing the template, reloading either window, interrupting a flight and losing WebGL keep the confirmed view.
+
+Checked on 2026-12-16 in Chrome on one laptop, with both windows on the same screen. In four templates a 1 to 4 jump took about 1.0 s and the longest frame was 18 ms. Still to check: two physical displays, the target projector, a screen reader, and a real Lane B connection.
