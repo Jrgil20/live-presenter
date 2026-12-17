@@ -22,6 +22,12 @@ describe("parseFrame", () => {
       expect(parseFrame(s)).toBeNull();
     }
   });
+  it("rejects inherited property names used as extra keys", () => {
+    expect(parseFrame('{"type":"LISTENING","rms_level":0.1,"__proto__":{"x":1}}')).toBeNull();
+    expect(ok({ type: "LISTENING", rms_level: 0.1, toString: 1 })).toBeNull();
+    expect(ok({ type: "LISTENING", rms_level: 0.1, constructor: 1 })).toBeNull();
+    expect(ok({ type: "GOTO_NODE", target_id: "a", transition_ms: 1, hasOwnProperty: 1 })).toBeNull();
+  });
   const bad: [string, unknown][] = [
     ["extra property", { type: "LISTENING", rms_level: 0.1, x: 1 }],
     ["rms above 1", { type: "LISTENING", rms_level: 1.1 }],

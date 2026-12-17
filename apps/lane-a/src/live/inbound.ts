@@ -13,10 +13,11 @@ type Check = (v: unknown) => boolean;
 
 /** Required keys must pass, optional keys pass when present, unknown keys fail. */
 function shape(o: Obj, required: Record<string, Check>, optional: Record<string, Check> = {}): boolean {
+  const own = (obj: object, key: string) => Object.hasOwn(obj, key);
   return (
-    Object.keys(o).every((k) => k === "type" || k in required || k in optional) &&
-    Object.entries(required).every(([k, f]) => k in o && f(o[k])) &&
-    Object.entries(optional).every(([k, f]) => !(k in o) || f(o[k]))
+    Object.keys(o).every((k) => k === "type" || own(required, k) || own(optional, k)) &&
+    Object.entries(required).every(([k, f]) => own(o, k) && f(o[k])) &&
+    Object.entries(optional).every(([k, f]) => !own(o, k) || f(o[k]))
   );
 }
 

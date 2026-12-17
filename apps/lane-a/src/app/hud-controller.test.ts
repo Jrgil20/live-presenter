@@ -121,6 +121,34 @@ test("a remote transition never moves the stage", () => {
   expect(controller.getState().notice).toContain("GOTO_NODE");
 });
 
+test("HOLD input and unconfirmed candidates leave the published view unchanged (R-UI-01)", () => {
+  const { controller, views, shown } = setup();
+  const before = views.at(-1);
+  controller.receive({ type: "LISTENING", rms_level: 0.4 });
+  controller.receive({
+    type: "TRANSCRIPT_UPDATE",
+    segment_id: "seg_hold",
+    text: "hoy no vamos a entrar en métricas de costos",
+    is_final: false,
+    language: "es"
+  });
+  controller.receive({
+    type: "TRANSCRIPT_UPDATE",
+    segment_id: "seg_hold",
+    text: "hoy no vamos a entrar en métricas de costos",
+    is_final: true,
+    language: "es"
+  });
+  expect(views).toHaveLength(1);
+  expect(views.at(-1)).toBe(before);
+  expect(shown()).toEqual(["node_intro", 0, null]);
+
+  controller.receive(candidate);
+  expect(controller.getState().proposal).not.toBeNull();
+  expect(views).toHaveLength(1);
+  expect(shown()).toEqual(["node_intro", 0, null]);
+});
+
 test("a HUD reload resumes the view with a higher version", () => {
   const first = setup();
   first.controller.key({ type: "goto_index", index: 2 });
@@ -159,4 +187,22 @@ test("changing the template leaves the view and Lane B alone, and survives a rel
   const reloaded = setup();
   expect(reloaded.templates).toEqual(["retro"]);
   expect(reloaded.controller.getState().templateId).toBe("retro");
+});
+
+test("an unknown template id is not persisted, published or selected", () => {
+  const { controller, templates } = setup();
+  controller.actions.setTemplate("retro");
+  controller.actions.setTemplate("not-a-template");
+  expect(controller.getState().templateId).toBe("retro");
+  expect(templates).toEqual(["retro"]);
+  const reloaded = setup();
+  expect(reloaded.controller.getState().templateId).toBe("retro");
+  expect(reloaded.templates).toEqual(["retro"]);
+});
+
+test("an unknown stored template id is ignored on load", () => {
+  localStorage.setItem(`live-presenter:template:${manifest.meta.presentation_id}`, "not-a-template");
+  const { controller, templates } = setup();
+  expect(controller.getState().templateId).toBeNull();
+  expect(templates).toEqual([]);
 });

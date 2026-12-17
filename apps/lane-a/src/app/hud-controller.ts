@@ -6,6 +6,7 @@ import { interpret, mergeSegment } from "../live/inbound";
 import type { LaneBLink } from "../live/link";
 import { acceptProposal, propose } from "../live/proposals";
 import { runScenario, scenarios, type SimulatedAction } from "../live/simulator";
+import { isTemplateId } from "../templates/ids";
 import type {
   HudActions,
   Intent,
@@ -73,6 +74,8 @@ export function createHudController({
   const presentationId = manifest.meta.presentation_id;
   const firstNode = manifest.nodes[0];
   if (!firstNode) throw new Error("Manifest has no nodes");
+  const storedTemplateId = loadTemplateId(presentationId);
+  const initialTemplateId = storedTemplateId !== null && isTemplateId(storedTemplateId) ? storedTemplateId : null;
 
   let state: HudState = {
     session: createSession(firstNode.topic_id, Date.now(), loadView(presentationId, whitelist)),
@@ -82,7 +85,7 @@ export function createHudController({
     listening: false,
     link: "offline",
     notice: null,
-    templateId: loadTemplateId(presentationId)
+    templateId: initialTemplateId
   };
   const listeners = new Set<() => void>();
   let countdown: ReturnType<typeof setTimeout> | undefined;
@@ -195,6 +198,7 @@ export function createHudController({
       if (scenario) stopScenario = runScenario(scenario, simulated);
     },
     setTemplate(templateId) {
+      if (!isTemplateId(templateId)) return;
       saveTemplateId(presentationId, templateId);
       channel.publishTemplate(templateId);
       set({ templateId });
