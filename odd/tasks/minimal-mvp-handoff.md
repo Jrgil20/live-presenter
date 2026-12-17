@@ -1,49 +1,44 @@
-# Minimal MVP handoff — next chat
+# Minimal MVP handoff — continuation notes
 
 **Date:** 2026-12-16
-**Repo:** `jeanethS/live-presenter` (main)
+**Repo:** `jeanethS/live-presenter` (`main`; closing-session work is on PR branch `chore/contracts-0-3-0-maintenance` pending review)
 **Scope:** minimal viable MVP only. Real provider benchmarks (`D-07`), live real-key semantic validation and Google Cloud STT V2/Gemini integrations are **post-MVP** and not blockers. See [`docs/06-mvp-roadmap.md`](../../docs/06-mvp-roadmap.md) and [`docs/11-audio-provider-evaluation.md`](../../docs/11-audio-provider-evaluation.md).
 
 ## Current verified state
 
-- Both lanes are merged on `main`:
-  - **Lane A** (`apps/lane-a/`): stage + private HUD, 15 templates with WebGL objects/flat fallback, keyboard/simulated voice flow, Accept-to-Advance + guided 400 ms countdown, `BroadcastChannel` sync/reload recovery, approval gate fingerprint, whitelist/session guards and executed-transition forwarding to Lane B `/trace`.
-  - **Lane B** (`apps/lane-b/`): audio capture abstractions, Web Audio/MediaStream bridge, VAD/segmenter, WAV preflight/replay harness, ASR adapters (simulated, AssemblyAI, Deepgram, Google Cloud STT V2 boundary, local Whisper port), lexical/semantic router + arbitrator/trace, cloud/Gemini env routes, localhost WS server (`/ws/session`, `/ws/asr-proxy`, `/health`, `/trace`) and local evidence under `apps/lane-b/evidence/`.
-- Verification baseline: `python3 scripts/check_contracts.py` (193 checks), `pnpm -r typecheck`, `pnpm -r test` (Lane A 288 + Lane B 86), `pnpm --filter @live-presenter/lane-a build` (non-blocking chunk-size warning only).
-- Contract `0.2.0` is frozen; do not change it without the joint decision below.
+- Both lane slices remain implemented on `main`; this session's changes are staged in one PR for review.
+- Verification baseline: `python3 scripts/check_contracts.py` (215 checks), `pnpm -r typecheck`, `pnpm -r test` (contracts 2 + Lane A 314 + Lane B 91 = 407 tests), `pnpm --filter @live-presenter/lane-a build` (non-blocking chunk-size warning only), and `pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/2026-12-16-i1-automated-verification.json` (4/4 checks).
+- Working contract **`0.3.0`** (`D-08`): additive `ANTICIPATING` branches for private remote `REVEAL_STEP` and `SHOW_QA_CARD` proposals; legacy node-jump shape from `0.2.0` unchanged.
+- Shared types and whitelist live in `@live-presenter/contracts` (`packages/contracts/`).
+- Automated I1 loopback evidence (`apps/lane-b/evidence/2026-12-16-i1-automated-verification.json`) covers HUD state sync, `/trace` order, `HOLD` abstention, immediate undo and 8–10 s blacklist (contract `0.3.0`). Browser/display rehearsal and human I3 pilot sign-off remain pending.
 
 ## Already done — do not redo
 
-- Provider/local evidence flow (WAV preflight, simulated replays, `openai-compatible`/`gemini` loopback probes, `agy` external CLI simulation evidence) and scope docs saying benchmarks/router/Google are post-MVP.
+- Provider/local evidence flow (WAV preflight, simulated replays, `openai-compatible`/`gemini` loopback probes, `agy` external CLI simulation evidence) and scope docs marking benchmarks/router/Google as post-MVP.
 - PR #3 and PR #4 reviewed, approved and merged; post-merge conflicts in `docs/10-ai-usage.md` resolved.
-- HUD → Lane B trace forwarding: `LaneBLink.sendTrace` sends executed `GOTO_NODE`/`REVEAL_STEP`/`SHOW_QA_CARD` while online (not replayed on reconnect); pin/dismiss/undo do not add trace events. Tests cover link behavior and controller order (`apps/lane-a/src/live/link.test.ts`, `apps/lane-a/src/app/hud-controller.test.ts`).
-- `active_step_index` semantics documented in [`docs/03-data-contracts.md`](../../docs/03-data-contracts.md); open points 1 and 4 marked resolved in [`odd/tasks/lane-a-stage-hud.md`](./lane-a-stage-hud.md).
+- HUD → Lane B trace forwarding (`LaneBLink.sendTrace`) and `active_step_index` contract documentation.
+- `packages/contracts` migration (`D-04`): shared types/whitelist extracted, both lanes import `@live-presenter/contracts`, no wire regression.
+- Lane A review follow-ups: `Object.hasOwn` frame-shape validation, template ID validation before persistence/publication/load, lightweight template ID list, HOLD/private-candidate unchanged-view test.
+- Automated I1 loopback harness `verify-i1` and evidence; no browser/latency claims.
+- Approved additive contract extension (`D-08`, contract `0.3.0`): schema/examples/`docs/03`/ADR-0005/ADR-0008 in sync; Lane B emits step/card proposals (`"siguiente punto"`, semantic `REVEAL_STEP`, `mic_qa` patterns/semantic/approved fallback); Lane A validates shape/whitelist/version/confidence and applies Accept-to-Advance/guided countdown only for the active node's next pending step; tests in both lanes.
+- Closing documentation: README/STATUS/docs/02/docs/05/docs/06/docs/10/docs/11/ADR/spec/handoff updates and AI usage report under [`ai-usage/`](../../ai-usage/INDEX.md). Code-splitting reviewed: `World` is already lazy; templates stay synchronous for pre-mount (`R-UI-06`), warning left non-blocking.
 
 ## Decisions needed from humans (do not invent)
 
-1. **Remote step/card proposals:** approve an additive contract extension for `REVEAL_STEP` and `SHOW_QA_CARD` suggestions reaching the HUD (today only node jumps via `ANTICIPATING` and `UNDO_LAST_TRANSITION` reach it; `"siguiente punto"` and `mic_qa` are not HUD suggestions). Any change requires schema + examples + `docs/03` in one commit (`R-SC-02`) and both lane owners.
-2. **Microphone capture ownership:** decide whether Lane A browser captures PCM16 and streams to Lane B `/ws/session`, or a proxy/local bridge does. Physical microphone/PTT validation is human/hardware-only.
-3. **Template storage:** browser `localStorage` only (current) vs travel with the talk/manifest/approval.
-4. **S3 content approval:** both owners review/approve the demo manifest + 4 images (images exist and hash invalidation is tested).
-5. **A5/manual validation:** target projector/display legibility, screen reader, final look review, two physical displays, and I2 live interruption rehearsal/pilot judgment (I3).
+1. **Microphone capture ownership:** decide whether Lane A browser captures PCM16 and streams to Lane B `/ws/session`, or a proxy/local bridge does. Physical microphone/PTT validation is human/hardware-only.
+2. **Template storage:** browser `localStorage` only (current) vs travel with the talk/manifest/approval.
+3. **S3 content approval:** both owners review/approve the demo manifest + 4 images (images exist and hash invalidation is tested).
+4. **A5/manual validation:** target projector/display legibility, screen reader, final look review, two physical displays, and I2 live interruption rehearsal / I3 pilot judgment.
 
-## Agent-suitable next tasks (best for a coding agent)
+Remote step/card proposal extension is resolved (`D-08`, approved 2026-12-16).
 
-These are deterministic, testable in-repo tasks for the next coding-agent chat after the relevant human decision is available:
+## Agent-suitable next tasks
 
-1. **Create `packages/contracts` and migrate shared types/whitelist imports** (D-04): move `contracts` types and whitelist exports out of Lane A's re-export from Lane B, update imports/tests/configs, keep contract `0.2.0` wire behavior unchanged. Run full Lane A+B typecheck/tests/build and contracts.
-2. **Implement the approved additive remote step/card proposal extension** end-to-end: schema + examples + `docs/03` in one commit, Lane B emitting the new proposal payloads (including `"siguiente punto"` and `mic_qa` mapping rules), Lane A `inbound`/`proposals` accepting them with whitelist/version/confidence checks, Accept-to-Advance/guided countdown behavior, and tests on both lanes.
-3. **Wire browser capture path after decision:** connect Lane A HUD capture to Lane B `WsAudioClient`/`/ws/session` (or agreed bridge) with role isolation (`mic_presenter` vs `mic_qa` PTT), mandatory `echoCancellation`/`noiseSuppression`, local tests/fakes; mark physical mic test as manual pending.
-4. **Automated I1/I3 verification harness:** extend loopback/browser tests to exercise HUD↔Lane B state sync + `/trace` ordering, `HOLD` leaves public view unchanged, undo/blacklist, and capture results in an evidence file; leave human pilot sign-off for I3.
-5. **Review follow-ups (non-blocking):** `Object.hasOwn` in `apps/lane-a/src/live/inbound.ts` shape validation; validate template IDs in `HudController.setTemplate` before persisting/publishing; consider code-splitting `World`/`templates` chunks.
-6. **Docs maintenance:** update `STATUS.md`, `odd/tasks/lane-a-stage-hud.md`, `docs/06`/`docs/10` when the above land; keep artifacts in English and never claim unmeasured latency/WER/cost.
-
-## Recommended order for the next chat
-
-1. Ask the human for the four decisions above (especially remote proposal extension + mic ownership); record decisions in `docs/10-ai-usage.md` / spec before contract edits.
-2. Do `packages/contracts` migration if desired (no product decision needed) and run full verification.
-3. Implement the approved extension and browser capture wiring with tests.
-4. Run loopback/browser rehearsal I1 + record automated evidence; hand off only human A5/S3/physical mic/pilot checks.
+1. **Wire browser capture after microphone decision:** connect Lane A HUD capture to Lane B `WsAudioClient`/`/ws/session` (or agreed bridge) with role isolation (`mic_presenter` vs `mic_qa` PTT), mandatory `echoCancellation`/`noiseSuppression`, local tests/fakes; mark physical mic test as manual pending. Keep contract `0.3.0` additive if any wire change is needed (`R-SC-02`).
+2. **Template storage after decision:** if moving beyond `localStorage`, update schema + example + `docs/03` + approval fingerprint/docs and tests in both lanes in one commit.
+3. **Browser/display I1/I2/I3 rehearsal:** run live 1→4→2 jump against real Lane B using `VITE_LANE_B_URL`, verify `HOLD` leaves the public screen unchanged, rehearse interruption at `node_arch`/`step_arch_code` with `qa_latency`, and record pilot results with human sign-off. Do not claim unmeasured latency/FPS/WER.
+4. **Human-only validation and content approval:** S3 demo manifest + 4 images, A5 target projector/display/screen reader/final look, physical mic/PTT only if the MVP demo includes live voice.
+5. **Docs maintenance after next tasks:** update `STATUS.md`, this handoff, `docs/06`/`docs/10`, and `ai-usage/`; keep repository artifacts in English and preserve frozen/additive contract discipline.
 
 ## Commands
 
@@ -52,6 +47,7 @@ python3 scripts/check_contracts.py
 pnpm -r typecheck
 pnpm -r test
 pnpm --filter @live-presenter/lane-a build
+pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/2026-12-16-i1-automated-verification.json
 pnpm --filter @live-presenter/lane-b replay -- --smoke --format console
 pnpm --filter @live-presenter/lane-b proxy
 ```

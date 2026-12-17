@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-One decision per ADR, using the template in the project conventions. All ADRs are **Proposed** (date 2026-12-16) because the source proposal is at concept stage; accept each one when the MVP validates it or both lanes explicitly agree. Accepted ADRs are not edited; supersede them with a new numbered ADR.
+One decision per ADR, using the template in the project conventions. ADRs are **Proposed** unless noted because the source proposal is at concept stage; accept each one when the MVP validates it or both lanes explicitly agree. Accepted ADRs are not edited; supersede them with a new numbered ADR.
 
 | ADR | Decision | Status |
 | --- | --- | --- |
@@ -11,3 +11,4 @@ One decision per ADR, using the template in the project conventions. All ADRs ar
 | [0005](./0005-accept-to-advance.md) | Accept-to-Advance as default; auto-advance only in guided lane with visible countdown | Proposed |
 | [0006](./0006-router-provider-port.md) | Provider-agnostic `RouterProvider`: cloud API in MVP, local offline SLM later | Proposed |
 | [0007](./0007-broadcastchannel-and-keyboard-fallback.md) | Same-machine `BroadcastChannel` sync plus always-on keyboard fallback controls | Proposed |
+| [0008](./0008-remote-step-card-proposals.md) | Additive `ANTICIPATING` branches for private remote step/card proposals (contract `0.3.0`) | Accepted (2026-12-16) |

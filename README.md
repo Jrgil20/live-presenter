@@ -79,6 +79,7 @@ live-presenter/
 ├── apps/lane-a/           # Lane A React/Vite stage, private HUD, 15 templates, tests
 ├── apps/lane-b/           # Lane B TypeScript package (audio/ASR/router, WS server, replay harness)
 ├── packages/contracts/    # Shared contract 0.3.0 TypeScript types + whitelist (@live-presenter/contracts)
+├── ai-usage/              # AI usage reports and index
 ├── odd/tasks/             # Feature specs and task logs (Lane A spec included)
 ├── rules/                 # Hard invariants with stable R-* rule IDs
 ├── schemas/               # Normative JSON Schemas: manifest + WebSocket events
@@ -94,7 +95,8 @@ live-presenter/
 | --- | --- | --- |
 | 4 topic nodes + 3 Q&A cards; 2D-first stage + private HUD with 15 templates | Implemented in Lane A; content approval S3 and target-display check A5 pending | Automatic compiler from Markdown/PDF; `.pptx`/PDF export |
 | Keyboard controls + simulated voice events; Accept-to-Advance + guided ~400 ms countdown; BroadcastChannel sync | Implemented and tested | Phone HUD over LAN |
-| Whitelist/approval fingerprint, engine/arbitrator/trace, `/ws/session` and `/trace` | Implemented; HUD now forwards executed transitions to Lane B trace; end-to-end I1–I3 rehearsal pending | Heavy GLTF/shaders; 100% local SLM inference |
+| Whitelist/approval fingerprint, engine/arbitrator/trace, `/ws/session` and `/trace` | Implemented; HUD forwards executed transitions to Lane B trace and contract `0.3.0` adds remote step/card proposals; end-to-end browser I1–I3 rehearsal pending | Heavy GLTF/shaders; 100% local SLM inference |
+| Remote step/card proposals (`D-08`, contract `0.3.0`) | Additive `ANTICIPATING` branches emitted by Lane B and validated/confirmed in Lane A; tested in both lanes | No live generation, inferred targets or public flicker before confirmation |
 | Local WAV preflight/simulated replay, loopback semantic probes and `agy` evidence | Recorded under `apps/lane-b/evidence/`; `D-07` remains Proposed | Real AssemblyAI/Deepgram benchmark, real-key semantic router live validation, Google Cloud STT V2 gRPC proxy/Gemini live evaluation, optional `faster-whisper` worker |
 | Dual-stream capture isolation/PTT and optional live voice | Adapters/bridge tested; physical mic validation pending only if MVP demo includes live voice | Cloud provider keys/benchmarks are not minimal-MVP blockers |
 

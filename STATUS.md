@@ -9,7 +9,7 @@ Contracts `0.3.0` and both lane slices are implemented. The **minimal viable MVP
 - Agent guide (`AGENTS.md`) with symlinked tool entry points.
 - Rules split by concern with stable `R-*` IDs (`rules/`).
 - Structured docs (`docs/01`–`11`) and Proposed ADRs (`docs/adr/`).
-- Working JSON Schemas `0.3.0` for manifest and WebSocket events (`schemas/`) plus `scripts/check_contracts.py` (213 checks; additive `ANTICIPATING` step/card proposals over `0.2.0`).
+- Working JSON Schemas `0.3.0` for manifest and WebSocket events (`schemas/`) plus `scripts/check_contracts.py` (215 checks; additive `ANTICIPATING` step/card proposals over `0.2.0`).
 - Joint decisions `D-01`–`D-06` in `docs/10-ai-usage.md`; proposed `D-07` and provider evaluation protocol in `docs/11-audio-provider-evaluation.md`.
 - Shared contracts package `@live-presenter/contracts` (`packages/contracts/`): `WsEvent`, manifest types and `createWhitelist`; Lane A and Lane B import it directly with additive contract `0.3.0` wire behavior.
 - Lane A (`apps/lane-a/`, 314 Vitest tests, build OK): stage + private HUD, 15 templates with WebGL objects and flat fallback, keyboard controls (`1..4`, `Q1..Q3`, `Z`/`Backspace`, `P`, arrows, Enter/Esc), Accept-to-Advance and guided 400 ms countdown, remote step/card proposal reception with whitelist/version/confidence checks, `BroadcastChannel` sync with reload recovery, approval gate hashing manifest/assets, whitelist/session guards, hardened inbound frame validation (`Object.hasOwn`) and template selection, and executed-transition forwarding to Lane B `/trace`.
