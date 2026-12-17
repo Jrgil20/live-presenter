@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { whitelist } from "../manifest";
 import type { ConfirmedView } from "../types";
-import { loadView, openHudChannel, openStageChannel, saveView } from "./window-sync";
+import { loadTemplateId, loadView, openHudChannel, openStageChannel, saveTemplateId, saveView } from "./window-sync";
 
 const view = (over: Partial<ConfirmedView> = {}): ConfirmedView => ({
   stateVersion: 10, nodeId: "node_arch", stepIndex: 1, qaId: null, pinned: false, undoNodeId: null, ...over
@@ -12,13 +12,15 @@ afterEach(() => {
   closers.splice(0).forEach((c) => c());
   vi.restoreAllMocks();
   sessionStorage.clear();
+  localStorage.clear();
 });
 
 function stage() {
   const views: ConfirmedView[] = [];
   const pulses: number[] = [];
-  closers.push(openStageChannel(whitelist, { onView: (v) => views.push(v), onPulse: (l) => pulses.push(l) }));
-  return { views, pulses };
+  const templates: string[] = [];
+  closers.push(openStageChannel(whitelist, { onView: (v) => views.push(v), onPulse: (l) => pulses.push(l), onTemplate: (id) => templates.push(id) }));
+  return { views, pulses, templates };
 }
 function hud() {
   const h = openHudChannel();
@@ -30,6 +32,36 @@ const raw = (data: unknown) => {
   closers.push(() => c.close());
   c.postMessage(data);
 };
+
+describe("template", () => {
+  it("reaches an open stage, and one opened later gets it before the view", async () => {
+    const early = stage();
+    const h = hud();
+    h.publishTemplate("picnic");
+    h.publishView(view());
+    await tick();
+    expect(early.templates).toEqual(["picnic"]);
+    const order: string[] = [];
+    closers.push(openStageChannel(whitelist, { onView: () => order.push("view"), onPulse: () => {}, onTemplate: (id) => order.push(id) }));
+    await tick();
+    expect(order).toEqual(["picnic", "view"]);
+  });
+  it("ignores a template that is not text", async () => {
+    const s = stage();
+    raw({ kind: "template", id: 3 });
+    raw({ kind: "template" });
+    await tick();
+    expect(s.templates).toEqual([]);
+  });
+  it("is remembered per presentation", () => {
+    expect(loadTemplateId("a")).toBeNull();
+    saveTemplateId("a", "lima");
+    expect(loadTemplateId("a")).toBe("lima");
+    expect(loadTemplateId("b")).toBeNull();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full"); });
+    expect(() => saveTemplateId("a", "retro")).not.toThrow();
+  });
+});
 
 describe("channel", () => {
   it("a stage opened after the HUD gets the last view", async () => {
@@ -102,7 +134,7 @@ describe("channel", () => {
   it("close stops delivery", async () => {
     const h = hud();
     const received: ConfirmedView[] = [];
-    const close = openStageChannel(whitelist, { onView: (v) => received.push(v), onPulse: () => {} });
+    const close = openStageChannel(whitelist, { onView: (v) => received.push(v), onPulse: () => {}, onTemplate: () => {} });
     close();
     h.publishView(view());
     await tick();

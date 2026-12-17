@@ -8,22 +8,24 @@ function setup() {
   const views: ConfirmedView[] = [];
   const pulses: number[] = [];
   const synced: ActiveStateSyncEvent[] = [];
+  const templates: string[] = [];
   const controller = createHudController({
     manifest,
     whitelist,
-    channel: { publishView: (v) => views.push(v), publishPulse: (p) => pulses.push(p), close() {} },
+    channel: { publishView: (v) => views.push(v), publishPulse: (p) => pulses.push(p), publishTemplate: (id) => templates.push(id), close() {} },
     sendSync: (event) => synced.push(event)
   });
   const shown = () => {
     const { nodeId, stepIndex, qaId } = views.at(-1)!;
     return [nodeId, stepIndex, qaId];
   };
-  return { controller, views, pulses, synced, shown };
+  return { controller, views, pulses, synced, templates, shown };
 }
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_800_000_000_000 });
   sessionStorage.clear();
+  localStorage.clear();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -126,4 +128,17 @@ test("a HUD reload resumes the view with a higher version", () => {
   const second = setup();
   expect(second.shown()).toEqual(["node_arch", 1, null]);
   expect(second.views[0]!.stateVersion).toBeGreaterThan(before.stateVersion);
+});
+
+test("changing the template leaves the view and Lane B alone, and survives a reload", () => {
+  const { controller, views, synced, templates } = setup();
+  expect(templates).toEqual([]);
+  controller.actions.setTemplate("retro");
+  expect(templates).toEqual(["retro"]);
+  expect(controller.getState().templateId).toBe("retro");
+  expect(views).toHaveLength(1);
+  expect(synced).toHaveLength(1);
+  const reloaded = setup();
+  expect(reloaded.templates).toEqual(["retro"]);
+  expect(reloaded.controller.getState().templateId).toBe("retro");
 });

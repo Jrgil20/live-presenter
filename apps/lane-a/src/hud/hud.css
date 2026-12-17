@@ -75,3 +75,12 @@ kbd { font-family: var(--mono); font-size: 12px; border: 1px solid var(--hud-mut
 /* Previews sit on the light stage surface and the confirm button on the accent, so both drop the dark-theme greys. */
 .hud .open-card h2, .hud .preview h2 { color: inherit; }
 .hud .primary kbd { color: inherit; border-color: currentColor; }
+
+.templates { width: min(1100px, 94vw); max-height: 92vh; padding: 20px; overflow: auto; color: var(--hud-ink); background: var(--hud-bg); border: 1px solid var(--hud-line); border-radius: 8px; }
+.templates::backdrop { background: rgb(0 0 0 / 0.6); }
+.templates header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.templates h2 { margin: 0; font-size: 20px; color: var(--hud-ink); }
+.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.hud .template-grid button { display: grid; gap: 6px; padding: 6px; text-align: left; border: 2px solid transparent; }
+.hud .template-grid button[aria-pressed="true"] { border-color: var(--hud-accent); }
+.template-grid img { display: block; width: 100%; height: auto; border-radius: 3px; }

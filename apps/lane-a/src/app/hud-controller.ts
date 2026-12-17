@@ -1,7 +1,7 @@
 import type { Manifest, Whitelist, WsEvent } from "../contracts";
 import type { KeyCommand } from "../core/keyboard";
 import { applyIntent, createSession, toActiveStateSync } from "../core/session";
-import { loadView, saveView, type HudChannel } from "../core/window-sync";
+import { loadTemplateId, loadView, saveTemplateId, saveView, type HudChannel } from "../core/window-sync";
 import { interpret, mergeSegment } from "../live/inbound";
 import type { LaneBLink } from "../live/link";
 import { acceptProposal, propose } from "../live/proposals";
@@ -37,6 +37,8 @@ export interface HudState {
   listening: boolean;
   link: LinkStatus;
   notice: string | null;
+  /** Null until the speaker picks one; the stage then uses its default. */
+  templateId: string | null;
 }
 
 export interface HudController {
@@ -71,7 +73,8 @@ export function createHudController({ manifest, whitelist, channel, sendSync }: 
     segments: [],
     listening: false,
     link: "offline",
-    notice: null
+    notice: null,
+    templateId: loadTemplateId(presentationId)
   };
   const listeners = new Set<() => void>();
   let countdown: ReturnType<typeof setTimeout> | undefined;
@@ -174,6 +177,11 @@ export function createHudController({ manifest, whitelist, channel, sendSync }: 
       stopScenario?.();
       const scenario = scenarios.find(({ id }) => id === scenarioId);
       if (scenario) stopScenario = runScenario(scenario, simulated);
+    },
+    setTemplate(templateId) {
+      saveTemplateId(presentationId, templateId);
+      channel.publishTemplate(templateId);
+      set({ templateId });
     }
   };
 
@@ -201,6 +209,7 @@ export function createHudController({ manifest, whitelist, channel, sendSync }: 
     }
   };
 
+  if (state.templateId) channel.publishTemplate(state.templateId);
   publish();
 
   return {
