@@ -26,6 +26,8 @@ export * from "./asr/assemblyai-asr-provider.js";
 export * from "./asr/deepgram-asr-provider.js";
 export * from "./asr/local-whisper-asr-provider.js";
 export * from "./harness/replay-harness.js";
+export * from "./harness/preflight-wav.js";
+export * from "./harness/replay-evidence.js";
 export * from "./server/ws-protocol.js";
 export * from "./server/node-asr-socket.js";
 export * from "./server/lane-b-ws-server.js";
