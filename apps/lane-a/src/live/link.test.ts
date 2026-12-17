@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActiveStateSyncEvent, WsEvent } from "../contracts";
+import type { ActiveStateSyncEvent, WsEvent } from "@live-presenter/contracts";
 import type { LinkStatus } from "../types";
 import { openLaneBLink } from "./link";
 

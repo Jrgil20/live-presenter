@@ -1,4 +1,4 @@
-import type { Manifest, ManifestNode, QaCard } from "../contracts/manifest.js";
+import type { Manifest, ManifestNode, QaCard } from "./manifest.js";
 
 export interface Whitelist {
   readonly presentationId: string;

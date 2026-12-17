@@ -15,6 +15,7 @@ export type TranscriptUpdateEvent = {
 export type AnticipatingEvent = {
   type: "ANTICIPATING";
   candidate_node_id: string;
+  candidate_step_index?: number;
   confidence: number;
 };
 

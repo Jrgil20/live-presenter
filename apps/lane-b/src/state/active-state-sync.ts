@@ -1,5 +1,4 @@
-import type { ActiveStateSyncEvent } from "../contracts/events.js";
-import type { Whitelist } from "../whitelist/whitelist.js";
+import type { ActiveStateSyncEvent, Whitelist } from "@live-presenter/contracts";
 
 export type ActiveStateSyncResult =
   | { accepted: true; stateVersion: number }

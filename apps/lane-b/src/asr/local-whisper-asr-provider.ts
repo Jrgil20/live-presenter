@@ -1,7 +1,7 @@
 import { DropOldestBuffer } from "../audio/drop-oldest-buffer.js";
 import { PCM_SAMPLE_RATE_HZ } from "../audio/pcm.js";
 import { VadSegmenter, type VadSegmenterOptions } from "../audio/vad-segmenter.js";
-import type { TranscriptUpdateEvent } from "../contracts/events.js";
+import type { TranscriptUpdateEvent } from "@live-presenter/contracts";
 import {
   DEFAULT_ASR_LANGUAGE_HINT,
   type AsrBiasUpdate,

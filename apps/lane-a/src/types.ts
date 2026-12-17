@@ -1,4 +1,4 @@
-import type { StateTransitionEvent } from "./contracts";
+import type { StateTransitionEvent } from "@live-presenter/contracts";
 
 /** What the audience sees. The HUD owns it; the stage only renders it (D-01). */
 export interface ConfirmedView {

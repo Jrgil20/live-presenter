@@ -6,11 +6,11 @@ Owner: Jean. Covers S2 and A1 to A5 of the [roadmap](../../docs/06-mvp-roadmap.m
 
 | Area | State |
 | --- | --- |
-| Contract 0.2.0 | Schemas, examples and `scripts/check_contracts.py` pass. Frozen except for additive changes (R-SC-03) |
-| `apps/lane-b` | Event and manifest types, `createWhitelist`, lexical matching, VAD, simulated ASR, `ActiveStateSyncTracker`. No WebSocket server yet |
-| `packages/contracts` | Agreed in `D-04`, not created. The types live in `apps/lane-b/src/contracts` |
-| `apps/lane-a` | Does not exist |
-| Demo manifest | 4 nodes, 10 steps, 3 Q&A cards. Its 4 referenced PNG files are missing |
+| Contract 0.3.0 | Schemas, examples and `scripts/check_contracts.py` pass. Frozen except for additive changes (R-SC-03); 0.3.0 adds optional `candidate_step_index` in `ANTICIPATING` (`ADR-0008`) |
+| `apps/lane-b` | Audio/ASR/router, server, replay harness and tests; shared contract types and whitelist import from `@live-presenter/contracts` |
+| `packages/contracts` | Created: shared contract 0.3.0 TypeScript types (`WsEvent`, manifest) and `createWhitelist` (`@live-presenter/contracts`) |
+| `apps/lane-a` | React/Vite stage, private HUD, 15 templates, keyboard/simulated voice, approval gate and Lane B trace forwarding |
+| Demo manifest | 4 nodes, 10 steps, 3 Q&A cards, with the 4 referenced images under `apps/lane-a/public/assets/` |
 
 ## Goal
 
@@ -122,8 +122,8 @@ Each behaviour starts with a failing test. Handoff includes the failing and pass
 ## Open with Jesús
 
 1. `active_step_index` counts revealed steps, so it is also the index of the next one. Lane B's router and the example agree on this, but the contract docs did not say it. Lane A keeps a position internally and converts it when sending. **Resolved 2026-12-16:** definition added to `docs/03-data-contracts.md`.
-2. Moving the shared types to `packages/contracts`. Until then Lane A re-exports them from Lane B in one file.
-3. Remote step and card proposals need an additive contract extension. Until then "siguiente punto" by voice and `mic_qa` questions cannot reach the HUD as proposals. Checked on 2026-12-16 against the Lane B server with simulated transcripts: jumps and undo arrive, these two do not.
+2. Moving the shared types to `packages/contracts`. **Resolved 2026-12-16:** created `@live-presenter/contracts` with `WsEvent`, manifest types and `createWhitelist`; both lanes import it with wire behavior unchanged.
+3. Remote step and card proposals. **Partially resolved 2026-12-16 (`ADR-0008` / `D-08`):** additive contract `0.3.0` adds optional zero-based `candidate_step_index` to `ANTICIPATING` for remote step suggestions (`"siguiente punto"` and semantic `REVEAL_STEP`), while Lane A validates active-node/whitelist/step-bounds/open-card guards and keeps the guided 400 ms countdown for the active node's next pending step only. Remote `mic_qa` Q&A card proposals remain open for a separate proposal.
 4. The Lane B trace records `GOTO_NODE`, `REVEAL_STEP` and `SHOW_QA_CARD` frames from the HUD. The HUD sent only `ACTIVE_STATE_SYNC`, so `/trace` stayed empty. **Resolved 2026-12-16:** the HUD now forwards each executed transition to Lane B while online (`LaneBLink.sendTrace`), and Lane B's `/ws/session` records it in `/trace`.
 5. Who captures the microphone in the browser and streams it to `/ws/session`.
 6. Where the chosen template is stored, if it should travel with the talk.
@@ -138,4 +138,4 @@ Each behaviour starts with a failing test. Handoff includes the failing and pass
 - [x] Browser: the 15 templates show the four topics and two cards at 1920 x 1080 without clipping or console errors.
 - [x] Browser: changing the template, reloading either window, interrupting a flight and losing WebGL keep the confirmed view.
 
-Checked on 2026-12-16 in Chrome on one laptop, with both windows on the same screen. In four templates a 1 to 4 jump took about 1.0 s and the longest frame was 18 ms. Still to check: two physical displays, the target projector, a screen reader, and a real Lane B connection.
+Checked on 2026-12-16 in Chrome on one laptop, with both windows on the same screen. In four templates a 1 to 4 jump took about 1.0 s and the longest frame was 18 ms. Still to check: two physical displays, the target projector, a screen reader, and a real Lane B connection. Automated protocol coverage for the Lane B connection (`/ws/session` state sync, `/trace` order, `HOLD`, undo blacklist) is now in `apps/lane-b` `verify-i1`; a real browser/display Lane B rehearsal remains pending.

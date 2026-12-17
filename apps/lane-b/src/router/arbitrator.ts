@@ -3,7 +3,7 @@ import type {
   ManualOverrideEvent,
   StateTransitionEvent,
   TranscriptUpdateEvent
-} from "../contracts/events.js";
+} from "@live-presenter/contracts";
 import type { ActiveStateSyncResult } from "../state/active-state-sync.js";
 import type { TransitionTrace, TransitionTraceRecordResult } from "../trace/transition-trace.js";
 import type {

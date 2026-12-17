@@ -1,4 +1,4 @@
-import type { ManifestNode, ManifestStep } from "../contracts";
+import type { ManifestNode, ManifestStep } from "@live-presenter/contracts";
 import type { CompositionName, HeroKind } from "./types";
 
 export interface Slot {

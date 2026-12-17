@@ -1,4 +1,4 @@
-import type { ActiveStateSyncEvent, StateTransitionEvent, WsEvent } from "../contracts";
+import type { ActiveStateSyncEvent, StateTransitionEvent, WsEvent } from "@live-presenter/contracts";
 import type { LinkStatus } from "../types";
 import { parseFrame } from "./inbound";
 

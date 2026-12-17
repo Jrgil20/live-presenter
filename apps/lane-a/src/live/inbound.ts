@@ -1,5 +1,5 @@
-import type { WsEvent } from "../contracts";
-import type { TranscriptSegment } from "../types";
+import type { WsEvent } from "@live-presenter/contracts";
+import type { ProposableIntent, TranscriptSegment } from "../types";
 
 type Obj = Record<string, unknown>;
 
@@ -13,10 +13,11 @@ type Check = (v: unknown) => boolean;
 
 /** Required keys must pass, optional keys pass when present, unknown keys fail. */
 function shape(o: Obj, required: Record<string, Check>, optional: Record<string, Check> = {}): boolean {
+  const own = (obj: object, key: string) => Object.hasOwn(obj, key);
   return (
-    Object.keys(o).every((k) => k === "type" || k in required || k in optional) &&
-    Object.entries(required).every(([k, f]) => k in o && f(o[k])) &&
-    Object.entries(optional).every(([k, f]) => !(k in o) || f(o[k]))
+    Object.keys(o).every((k) => k === "type" || own(required, k) || own(optional, k)) &&
+    Object.entries(required).every(([k, f]) => own(o, k) && f(o[k])) &&
+    Object.entries(optional).every(([k, f]) => !own(o, k) || f(o[k]))
   );
 }
 
@@ -30,7 +31,7 @@ function validate(o: Obj): boolean {
     case "LISTENING":
       return shape(o, { rms_level: unit });
     case "ANTICIPATING":
-      return shape(o, { candidate_node_id: str, confidence: unit });
+      return shape(o, { candidate_node_id: str, confidence: unit }, { candidate_step_index: int });
     case "GOTO_NODE":
     case "SHOW_QA_CARD":
       return shape(o, { target_id: str, transition_ms: ms });
@@ -59,7 +60,7 @@ function validate(o: Obj): boolean {
   }
 }
 
-/** Validates one WebSocket frame against contract 0.2.0. Null when malformed. */
+/** Validates one WebSocket frame against contract 0.3.0. Null when malformed. */
 export function parseFrame(data: unknown): WsEvent | null {
   if (typeof data !== "string") return null;
   try {
@@ -74,7 +75,7 @@ export function parseFrame(data: unknown): WsEvent | null {
 export type InboundEffect =
   | { type: "pulse"; level: number }
   | { type: "transcript"; segment: TranscriptSegment }
-  | { type: "propose"; nodeId: string; confidence: number }
+  | { type: "propose"; intent: ProposableIntent; confidence: number }
   | { type: "undo" }
   | { type: "ignored"; eventType: WsEvent["type"] };
 
@@ -94,7 +95,17 @@ export function interpret(event: WsEvent): InboundEffect {
         }
       };
     case "ANTICIPATING":
-      return { type: "propose", nodeId: event.candidate_node_id, confidence: event.confidence };
+      return event.candidate_step_index !== undefined
+        ? {
+            type: "propose",
+            intent: { type: "reveal", nodeId: event.candidate_node_id, stepIndex: event.candidate_step_index },
+            confidence: event.confidence
+          }
+        : {
+            type: "propose",
+            intent: { type: "goto", nodeId: event.candidate_node_id },
+            confidence: event.confidence
+          };
     case "UNDO_LAST_TRANSITION":
       return { type: "undo" };
     default:

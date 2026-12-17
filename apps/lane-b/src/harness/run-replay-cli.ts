@@ -14,7 +14,7 @@ import {
 import { samplesForDurationMs } from "../audio/pcm.js";
 import type { AudioRole } from "../audio/streams.js";
 import { encodeWavPcm16Mono } from "../audio/wav.js";
-import type { Manifest } from "../contracts/manifest.js";
+import type { Manifest } from "@live-presenter/contracts";
 import { createNodeAsrSocketFactory } from "../server/node-asr-socket.js";
 import { preflightWavBuffer, type WavPreflightReport } from "./preflight-wav.js";
 import { formatReplayEvidenceMarkdown } from "./replay-evidence.js";

@@ -2,7 +2,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as T from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import type { ManifestNode } from "../contracts";
+import type { ManifestNode } from "@live-presenter/contracts";
 import type { Template } from "../templates";
 import { compose, nodeKind, supportsSlots, type Composition } from "../templates/compositions";
 import { disposeObject, group, material, mesh } from "../templates/geometry";

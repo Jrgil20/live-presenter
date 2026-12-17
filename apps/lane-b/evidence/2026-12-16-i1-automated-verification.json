@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-17T03:18:58.606Z",
+  "contract_version": "0.3.0",
+  "scope": "local-loopback-protocol-harness",
+  "manifest": "examples/manifest.example.json",
+  "evidence_note": "Deterministic local loopback checks of contract 0.3.0 HUD sync frames, /trace order, HOLD abstention, UNDO execution and blacklist. No physical microphone, browser/display rehearsal, latency benchmark or human I3 pilot sign-off is claimed.",
+  "checks": [
+    {
+      "id": "hold_emits_no_candidate_or_trace",
+      "passed": true,
+      "observed": {
+        "received_types": [
+          "TRANSCRIPT_UPDATE"
+        ],
+        "trace_after_hold": []
+      }
+    },
+    {
+      "id": "state_sync_tracks_hud_and_trace_order_preserved",
+      "passed": true,
+      "observed": {
+        "anticipating_node_id": "node_metrics",
+        "trace": [
+          {
+            "type": "GOTO_NODE",
+            "target_id": "node_metrics",
+            "transition_ms": 450
+          },
+          {
+            "type": "REVEAL_STEP",
+            "target_id": "node_metrics",
+            "step_index": 1,
+            "transition_ms": 450
+          },
+          {
+            "type": "SHOW_QA_CARD",
+            "target_id": "qa_latency",
+            "transition_ms": 450
+          }
+        ],
+        "state_after_undo": {
+          "active_node_id": "node_arch",
+          "active_step_index": 1,
+          "undo_node_id": "node_metrics"
+        }
+      }
+    },
+    {
+      "id": "undo_executes_immediately_during_cooldown",
+      "passed": true,
+      "observed": {
+        "cooldown_active_at_undo": true,
+        "undo_event": {
+          "type": "UNDO_LAST_TRANSITION",
+          "target_id": "node_metrics"
+        }
+      }
+    },
+    {
+      "id": "undo_blacklist_blocks_then_expires",
+      "passed": true,
+      "observed": {
+        "blacklisted_at_five_seconds": true,
+        "received_types_within_blacklist": [
+          "TRANSCRIPT_UPDATE"
+        ],
+        "blacklisted_after_expiry": false,
+        "anticipating_after_expiry_node_id": "node_metrics"
+      }
+    }
+  ],
+  "passed": true
+}

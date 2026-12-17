@@ -1,6 +1,6 @@
 import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ManifestStep } from "../contracts";
+import type { ManifestStep } from "@live-presenter/contracts";
 import { QaCardContent, readChart, StepContent } from "./content";
 
 afterEach(cleanup);

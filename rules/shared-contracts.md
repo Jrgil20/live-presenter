@@ -17,4 +17,4 @@ Both lanes build against one contract. The schemas are normative; prose explains
 
 ## Contract version
 
-Working version: `0.2.0` (2026-12-16). Version changes are recorded in the schema `description` and in `docs/03-data-contracts.md`.
+Working version: `0.3.0` (2026-12-16), adding optional `candidate_step_index` in `ANTICIPATING` over `0.2.0` (`ADR-0008`). Version changes are recorded in the schema `description` and in `docs/03-data-contracts.md`.

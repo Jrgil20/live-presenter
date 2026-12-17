@@ -1,4 +1,4 @@
-import type { Whitelist } from "../contracts";
+import type { Whitelist } from "@live-presenter/contracts";
 import type { Mode, ProposableIntent, Proposal, Session } from "../types";
 
 export const COUNTDOWN_MS = 400;

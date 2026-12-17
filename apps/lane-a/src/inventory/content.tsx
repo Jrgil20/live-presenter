@@ -1,4 +1,4 @@
-import type { ManifestStep, QaCard } from "../contracts";
+import type { ManifestStep, QaCard } from "@live-presenter/contracts";
 import { assetUrl } from "../manifest";
 import "./content.css";
 

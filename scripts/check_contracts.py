@@ -223,8 +223,23 @@ def check_event_semantics(events: list, manifest: dict, label: str) -> None:
             fail(f"{label}[{index}]: {event_type} targets non-whitelisted node {target_id!r}")
         if event_type == "SHOW_QA_CARD" and target_id not in qa_ids:
             fail(f"{label}[{index}]: SHOW_QA_CARD targets unknown qa_id {target_id!r}")
-        if event_type == "ANTICIPATING" and event.get("candidate_node_id") not in node_ids:
-            fail(f"{label}[{index}]: ANTICIPATING candidate_node_id {event.get('candidate_node_id')!r} is not a manifest node")
+        if event_type == "ANTICIPATING":
+            candidate_id = event.get("candidate_node_id")
+            if candidate_id not in node_ids:
+                fail(
+                    f"{label}[{index}]: ANTICIPATING candidate_node_id {candidate_id!r} is not a manifest node"
+                )
+            if "candidate_step_index" in event:
+                step_index = event.get("candidate_step_index")
+                node = next(
+                    (n for n in manifest.get("nodes", []) if n.get("topic_id") == candidate_id),
+                    None,
+                )
+                if node is not None and isinstance(step_index, int) and step_index >= len(node.get("steps", [])):
+                    fail(
+                        f"{label}[{index}]: ANTICIPATING candidate_step_index {step_index} "
+                        f"out of range for {candidate_id!r}"
+                    )
         if event_type == "REVEAL_STEP":
             step_index = event.get("step_index")
             node = next((n for n in manifest.get("nodes", []) if n.get("topic_id") == target_id), None)

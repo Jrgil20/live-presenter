@@ -1,6 +1,4 @@
-export * from "./contracts/events.js";
-export * from "./contracts/manifest.js";
-export * from "./whitelist/whitelist.js";
+export * from "@live-presenter/contracts";
 export * from "./router/lexical.js";
 export * from "./router/labeled-corpus.js";
 export * from "./router/router-provider.js";

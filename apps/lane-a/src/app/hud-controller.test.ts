@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { ActiveStateSyncEvent, StateTransitionEvent } from "../contracts";
+import type { ActiveStateSyncEvent, StateTransitionEvent } from "@live-presenter/contracts";
 import { manifest, whitelist } from "../manifest";
 import type { ConfirmedView } from "../types";
 import { createHudController } from "./hud-controller";
@@ -121,6 +121,34 @@ test("a remote transition never moves the stage", () => {
   expect(controller.getState().notice).toContain("GOTO_NODE");
 });
 
+test("HOLD input and unconfirmed candidates leave the published view unchanged (R-UI-01)", () => {
+  const { controller, views, shown } = setup();
+  const before = views.at(-1);
+  controller.receive({ type: "LISTENING", rms_level: 0.4 });
+  controller.receive({
+    type: "TRANSCRIPT_UPDATE",
+    segment_id: "seg_hold",
+    text: "hoy no vamos a entrar en métricas de costos",
+    is_final: false,
+    language: "es"
+  });
+  controller.receive({
+    type: "TRANSCRIPT_UPDATE",
+    segment_id: "seg_hold",
+    text: "hoy no vamos a entrar en métricas de costos",
+    is_final: true,
+    language: "es"
+  });
+  expect(views).toHaveLength(1);
+  expect(views.at(-1)).toBe(before);
+  expect(shown()).toEqual(["node_intro", 0, null]);
+
+  controller.receive(candidate);
+  expect(controller.getState().proposal).not.toBeNull();
+  expect(views).toHaveLength(1);
+  expect(shown()).toEqual(["node_intro", 0, null]);
+});
+
 test("a HUD reload resumes the view with a higher version", () => {
   const first = setup();
   first.controller.key({ type: "goto_index", index: 2 });
@@ -159,4 +187,142 @@ test("changing the template leaves the view and Lane B alone, and survives a rel
   const reloaded = setup();
   expect(reloaded.templates).toEqual(["retro"]);
   expect(reloaded.controller.getState().templateId).toBe("retro");
+});
+
+test("remote step proposals stay private until accepted in copilot mode", () => {
+  const { controller, views, shown, traces } = setup();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_intro",
+    candidate_step_index: 1,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal?.intent).toEqual({ type: "reveal", nodeId: "node_intro", stepIndex: 1 });
+  expect(controller.getState().proposal?.countdownEndsAt).toBeNull();
+  expect(views).toHaveLength(1);
+  controller.key({ type: "accept" });
+  expect(shown()).toEqual(["node_intro", 1, null]);
+  expect(traces).toEqual([{ type: "REVEAL_STEP", target_id: "node_intro", step_index: 1, transition_ms: 450 }]);
+});
+
+test("guided mode arms the countdown for a remote next-step proposal and can cancel it", () => {
+  const first = setup();
+  first.controller.actions.setMode("guided");
+  first.controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_intro",
+    candidate_step_index: 1,
+    confidence: 0.8
+  });
+  expect(first.controller.getState().proposal?.countdownEndsAt).not.toBeNull();
+  vi.advanceTimersByTime(400);
+  expect(first.shown()).toEqual(["node_intro", 1, null]);
+
+  sessionStorage.clear();
+  const second = setup();
+  second.controller.actions.setMode("guided");
+  second.controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_intro",
+    candidate_step_index: 1,
+    confidence: 0.8
+  });
+  second.controller.key({ type: "escape" });
+  vi.advanceTimersByTime(1000);
+  expect(second.shown()).toEqual(["node_intro", 0, null]);
+});
+
+test("guided mode does not auto-advance a remote step that skips ahead", () => {
+  const { controller, views, shown } = setup();
+  controller.key({ type: "goto_index", index: 2 });
+  vi.advanceTimersByTime(2_000);
+  controller.actions.setMode("guided");
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_arch",
+    candidate_step_index: 2,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal?.countdownEndsAt).toBeNull();
+  vi.advanceTimersByTime(1_000);
+  expect(views).toHaveLength(2);
+  expect(shown()).toEqual(["node_arch", 0, null]);
+});
+
+test("remote step proposals are dropped when node is inactive, step is visible/out-of-bounds, or a card is open", () => {
+  const { controller, views } = setup();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_unknown",
+    candidate_step_index: 0,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal).toBeNull();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_arch",
+    candidate_step_index: 1,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal).toBeNull();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_intro",
+    candidate_step_index: 0,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal).toBeNull();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_intro",
+    candidate_step_index: 99,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal).toBeNull();
+  expect(views).toHaveLength(1);
+
+  controller.key({ type: "qa_index", index: 0 });
+  vi.advanceTimersByTime(2_000);
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_intro",
+    candidate_step_index: 1,
+    confidence: 0.8
+  });
+  expect(controller.getState().proposal).toBeNull();
+});
+
+test("a remote proposal becomes stale after the view changes", () => {
+  const { controller, views, shown } = setup();
+  controller.receive({
+    type: "ANTICIPATING",
+    candidate_node_id: "node_intro",
+    candidate_step_index: 1,
+    confidence: 0.8
+  });
+  const staleId = controller.getState().proposal?.id;
+  expect(staleId).toBeDefined();
+  controller.actions.intent({ type: "toggle_pin" });
+  expect(controller.getState().proposal).toBeNull();
+  controller.actions.acceptProposal(staleId ?? "");
+  expect(views).toHaveLength(2);
+  expect(shown()).toEqual(["node_intro", 0, null]);
+});
+
+test("an unknown template id is not persisted, published or selected", () => {
+  const { controller, templates } = setup();
+  controller.actions.setTemplate("retro");
+  controller.actions.setTemplate("not-a-template");
+  expect(controller.getState().templateId).toBe("retro");
+  expect(templates).toEqual(["retro"]);
+  const reloaded = setup();
+  expect(reloaded.controller.getState().templateId).toBe("retro");
+  expect(reloaded.templates).toEqual(["retro"]);
+});
+
+test("an unknown stored template id is ignored on load", () => {
+  localStorage.setItem(`live-presenter:template:${manifest.meta.presentation_id}`, "not-a-template");
+  const { controller, templates } = setup();
+  expect(controller.getState().templateId).toBeNull();
+  expect(templates).toEqual([]);
 });

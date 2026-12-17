@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import raw from "../../../../examples/manifest.example.json";
-import type { Manifest } from "../contracts";
+import type { Manifest } from "@live-presenter/contracts";
 import { checkInventory, listAssets, loadApproval, saveApproval } from "./approval";
 
 const manifest = raw as Manifest;
