@@ -79,11 +79,15 @@ function Transcript({ segments }: { segments: TranscriptSegment[] }) {
   }, [segments]);
   return (
     <div ref={ref} className="transcript" role="log" aria-live="off" tabIndex={0} aria-label="Transcripción">
-      {segments.map((s) => (
-        <p key={s.segmentId} lang={s.language} data-partial={s.isFinal ? undefined : "true"}>
-          {highlight(s.text, s.activePhrases)}
-        </p>
-      ))}
+      {segments.length === 0 ? (
+        <p className="transcript-empty">Sin transcripción todavía</p>
+      ) : (
+        segments.map((s) => (
+          <p key={s.segmentId} lang={s.language} data-partial={s.isFinal ? undefined : "true"}>
+            {highlight(s.text, s.activePhrases)}
+          </p>
+        ))
+      )}
     </div>
   );
 }
@@ -136,8 +140,8 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
     <div className="hud">
       <header className="hud-status">
         <h1>Panel del ponente</h1>
-        <span>{listening ? "Escuchando" : "En silencio"}</span>
-        <span>{LINK_TEXT[link]}</span>
+        <span className="hud-pill hud-listening" data-on={listening} aria-live="polite">{listening ? "Escuchando" : "En silencio"}</span>
+        <span className="hud-pill hud-link" data-link={link} aria-live="polite">{LINK_TEXT[link]}</span>
         <p role="status" className="notice">{notice}</p>
       </header>
 
