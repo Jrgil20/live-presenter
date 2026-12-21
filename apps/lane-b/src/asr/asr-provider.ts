@@ -1,5 +1,4 @@
-import type { TranscriptUpdateEvent } from "../contracts/events.js";
-import type { ManifestMeta } from "../contracts/manifest.js";
+import type { ManifestMeta, TranscriptUpdateEvent } from "@live-presenter/contracts";
 
 export type AsrLanguageHint = "es" | "en" | "auto";
 

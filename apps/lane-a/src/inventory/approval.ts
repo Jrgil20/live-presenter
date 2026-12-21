@@ -1,4 +1,4 @@
-import type { Manifest } from "../contracts";
+import type { Manifest } from "@live-presenter/contracts";
 import { assetUrl } from "../manifest";
 
 export interface ApprovalRecord {

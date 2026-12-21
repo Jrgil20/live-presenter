@@ -1,6 +1,6 @@
 # ADR-0008: Step candidates in `ANTICIPATING`
 
-- **Status**: Proposed, needs agreement from both lanes (`R-SC-02`)
+- **Status**: Accepted (2026-12-16)
 - **Date**: 2026-12-16
 
 ## Context

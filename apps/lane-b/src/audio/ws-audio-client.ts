@@ -12,7 +12,7 @@ import type {
   ManualOverrideEvent,
   StateTransitionEvent,
   WsEvent
-} from "../contracts/events.js";
+} from "@live-presenter/contracts";
 import { PCM_CHANNEL_COUNT, PCM_SAMPLE_RATE_HZ } from "./pcm.js";
 import type { AudioCaptureChannel } from "./streams.js";
 

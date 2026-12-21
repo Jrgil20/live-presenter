@@ -6,7 +6,7 @@ Real-time AI presentation copilot that turns a speaker's voice into a non-linear
 
 ## Status
 
-**Both lane slices implemented, minimal-MVP integration in progress (2026-12-16).** Contract schemas remain working version `0.2.0`. Lane A (`apps/lane-a/`, 288 tests, build OK) includes the stage, private HUD, 15 templates and keyboard/simulated-voice flow; Lane B (`apps/lane-b/`, 86 tests) includes audio/ASR/router/whitelist plus the WebSocket server, replay harness and local provider evidence. The HUD forwards executed transitions to Lane B's `/trace`; remaining minimal-MVP work is contract/integration rehearsal (`I1`–`I3`) and target-display/content approval. Real cloud provider benchmarks, real-key semantic validation and Google STT/Gemini live integrations are post-MVP. See [`STATUS.md`](./STATUS.md), [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) and [`docs/11-audio-provider-evaluation.md`](./docs/11-audio-provider-evaluation.md).
+**Both lane slices implemented, minimal-MVP integration in progress (2026-12-16).** Working contract `0.3.0` adds optional `candidate_step_index` in `ANTICIPATING` over `0.2.0` (`ADR-0008` / `D-08`); shared types and `createWhitelist` live in `@live-presenter/contracts` (`packages/contracts/`). Lane A (`apps/lane-a/`, 305 tests, build OK) includes the stage, private HUD, 15 templates, keyboard/simulated-voice flow, remote step proposal handling and trace forwarding; Lane B (`apps/lane-b/`, 91 tests) includes audio/ASR/router, WebSocket server proposal emission, replay harness and local provider evidence. A deterministic local loopback harness records I1 state-sync, `/trace` order, `HOLD` and undo/blacklist checks. Remaining minimal-MVP work is the browser/human integration rehearsal (`I1`–`I3`), remote `mic_qa` card proposal/microphone capture/template decisions and target-display/content approval. Real cloud provider benchmarks, real-key semantic validation and Google STT/Gemini live integrations are post-MVP. See [`STATUS.md`](./STATUS.md), [`docs/06-mvp-roadmap.md`](./docs/06-mvp-roadmap.md) and [`docs/11-audio-provider-evaluation.md`](./docs/11-audio-provider-evaluation.md).
 
 ## Authors & collaborators
 
@@ -56,13 +56,14 @@ It validates every JSON Schema, cross-checks `examples/manifest.example.json` (u
 | Command | What it does |
 | --- | --- |
 | `python3 scripts/check_contracts.py` | Validate schemas, examples, internal links and symlinks (exit 0 = OK) |
-| `pnpm -r typecheck` | Strict TypeScript check for Lane A and Lane B |
-| `pnpm -r test` | Run Lane A Vitest suite and Lane B `node:test` suite |
+| `pnpm -r typecheck` | Strict TypeScript check for contracts, Lane A and Lane B |
+| `pnpm -r test` | Run contracts, Lane A Vitest and Lane B `node:test` suites |
 | `pnpm --filter @live-presenter/lane-a build` | Production build of Lane A HUD + stage |
 | `pnpm --filter @live-presenter/lane-a dev` | Start Vite dev server for HUD/stage windows |
 | `pnpm --filter @live-presenter/lane-b replay -- --smoke --format console` | Offline bilingual WAV replay smoke (`run-replay-cli.ts`) |
 | `pnpm --filter @live-presenter/lane-b proxy` | Start localhost Lane B server (`/ws/session`, `/ws/asr-proxy`, `/health`, `/trace`) |
 | `pnpm --filter @live-presenter/lane-b router-probe -- --out evidence/<file>.json` | Bounded local loopback semantic router probe (local contract/fail-safe evidence) |
+| `pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/<file>.json` | Deterministic loopback I1 protocol harness (HUD state sync, `/trace` order, `HOLD`, undo blacklist) |
 
 ## Structure
 
@@ -76,12 +77,14 @@ live-presenter/
 │   ├── 01-vision-and-scope.md ... 11-audio-provider-evaluation.md
 │   └── adr/               # Architecture Decision Records (Proposed)
 ├── apps/lane-a/           # Lane A React/Vite stage, private HUD, 15 templates, tests
-├── apps/lane-b/           # Lane B TypeScript package (audio/ASR/router/whitelist, WS server, replay harness)
+├── apps/lane-b/           # Lane B TypeScript package (audio/ASR/router, WS server, replay harness)
+├── packages/contracts/    # Shared contract 0.3.0 TypeScript types + whitelist (@live-presenter/contracts)
+├── ai-usage/              # AI usage reports and index
 ├── odd/tasks/             # Feature specs and task logs (Lane A spec included)
 ├── rules/                 # Hard invariants with stable R-* rule IDs
 ├── schemas/               # Normative JSON Schemas: manifest + WebSocket events
 ├── examples/              # Reference manifest (4 nodes + 3 QA cards) and event sequence
-├── pnpm-workspace.yaml    # Workspace: apps/lane-a, apps/lane-b (packages/contracts planned)
+├── pnpm-workspace.yaml    # Workspace: packages/contracts, apps/lane-a, apps/lane-b
 ├── scripts/               # Zero-dependency contract checks
 └── .agents/skills/        # Project skill runbook for agents
 ```
@@ -92,7 +95,8 @@ live-presenter/
 | --- | --- | --- |
 | 4 topic nodes + 3 Q&A cards; 2D-first stage + private HUD with 15 templates | Implemented in Lane A; content approval S3 and target-display check A5 pending | Automatic compiler from Markdown/PDF; `.pptx`/PDF export |
 | Keyboard controls + simulated voice events; Accept-to-Advance + guided ~400 ms countdown; BroadcastChannel sync | Implemented and tested | Phone HUD over LAN |
-| Whitelist/approval fingerprint, engine/arbitrator/trace, `/ws/session` and `/trace` | Implemented; HUD now forwards executed transitions to Lane B trace; end-to-end I1–I3 rehearsal pending | Heavy GLTF/shaders; 100% local SLM inference |
+| Whitelist/approval fingerprint, engine/arbitrator/trace, `/ws/session` and `/trace` | Implemented; HUD forwards executed transitions to Lane B trace and contract `0.3.0` adds remote step proposals (`ADR-0008`); end-to-end browser I1–I3 rehearsal pending | Heavy GLTF/shaders; 100% local SLM inference |
+| Remote step proposals (`ADR-0008`, contract `0.3.0`) | Optional `candidate_step_index` in `ANTICIPATING` emitted by Lane B and validated/confirmed in Lane A; tested in both lanes (`mic_qa` remote card proposals deferred) | No live generation, inferred targets or public flicker before confirmation |
 | Local WAV preflight/simulated replay, loopback semantic probes and `agy` evidence | Recorded under `apps/lane-b/evidence/`; `D-07` remains Proposed | Real AssemblyAI/Deepgram benchmark, real-key semantic router live validation, Google Cloud STT V2 gRPC proxy/Gemini live evaluation, optional `faster-whisper` worker |
 | Dual-stream capture isolation/PTT and optional live voice | Adapters/bridge tested; physical mic validation pending only if MVP demo includes live voice | Cloud provider keys/benchmarks are not minimal-MVP blockers |
 

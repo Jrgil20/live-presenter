@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import raw from "../../../../examples/manifest.example.json";
-import type { Manifest } from "../contracts";
+import type { Manifest } from "@live-presenter/contracts";
 import type { ConfirmedView, HudActions, Proposal, Session, TranscriptSegment } from "../types";
 import { Hud, type HudProps } from "./Hud";
 

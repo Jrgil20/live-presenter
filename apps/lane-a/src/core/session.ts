@@ -1,4 +1,4 @@
-import type { ActiveStateSyncEvent, StateTransitionEvent, Whitelist } from "../contracts";
+import type { ActiveStateSyncEvent, StateTransitionEvent, Whitelist } from "@live-presenter/contracts";
 import type { ApplyResult, ConfirmedView, Intent, RejectReason, Session, ViewSnapshot } from "../types";
 
 export const TRANSITION_MS = 450;

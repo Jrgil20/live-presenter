@@ -52,6 +52,8 @@ Design target: end-to-end `VAD → ASR → router` in 500–700 ms, perceived la
 | Voice `"volver atrás"` | Undo last transition immediately | §11.3, `D-03` |
 | Manual HUD Q&A trigger | Q&A without `mic_qa` | `R-AU-03` |
 
+Remote step proposals (`ADR-0008`, contract `0.3.0`) arrive privately as `ANTICIPATING` events: without `candidate_step_index` they propose a node jump (`candidate_node_id`), and with optional zero-based `candidate_step_index` they propose revealing that step of `candidate_node_id`, together with `confidence`. The HUD validates target/step against the approved whitelist, drops suggestions when the node is inactive, the step is already visible or out of bounds, or a card is open, keeps preview identity and `state_version` local, and never infers a missing target. The public screen changes only after confirmation (`R-UI-01`, `R-RT-09`); in guided mode only the active node's next pending step receives the visible ~400 ms countdown. Remote `mic_qa` card proposals remain deferred to a separate proposal.
+
 Keyboard and HUD controls stay active when network, ASR or router fails (`R-AU-07`).
 
 ## Trust policy (Human-in-the-loop vs Full Auto)

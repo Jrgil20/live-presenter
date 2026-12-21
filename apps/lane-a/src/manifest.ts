@@ -1,5 +1,5 @@
 import raw from "../../../examples/manifest.example.json";
-import { createWhitelist, type Manifest } from "./contracts";
+import { createWhitelist, type Manifest } from "@live-presenter/contracts";
 
 export const manifest = raw as Manifest;
 export const whitelist = createWhitelist(manifest);

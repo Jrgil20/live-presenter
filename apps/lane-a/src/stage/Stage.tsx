@@ -1,6 +1,6 @@
 import { motion, useAnimationFrame, useReducedMotion, useTransform, type MotionValue } from "framer-motion";
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { Manifest, QaCard } from "../contracts";
+import type { Manifest, QaCard } from "@live-presenter/contracts";
 import { QaCardContent } from "../inventory/content";
 import type { Template } from "../templates";
 import { FONTS } from "../templates/fonts";

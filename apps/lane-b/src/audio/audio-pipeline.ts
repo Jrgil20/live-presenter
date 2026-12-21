@@ -1,5 +1,5 @@
 import type { AsrProvider } from "../asr/asr-provider.js";
-import type { ListeningEvent } from "../contracts/events.js";
+import type { ListeningEvent } from "@live-presenter/contracts";
 import { DropOldestBuffer } from "./drop-oldest-buffer.js";
 import { PCM_CHANNEL_COUNT, PCM_SAMPLE_RATE_HZ } from "./pcm.js";
 import type { AudioCaptureChannel, AudioRole, Pcm16Frame } from "./streams.js";

@@ -2,7 +2,7 @@
 
 Source: proposal §8.1, §8.2, §11.3. Normative schemas: [`schemas/manifest.schema.json`](../schemas/manifest.schema.json) and [`schemas/ws-events.schema.json`](../schemas/ws-events.schema.json). Rule prefix: `R-SC`, `R-CI`.
 
-Working contract version: **`0.2.0`** (2026-12-16). Fields described in prose by the proposal but without an explicit key are marked **Assumption** here and in the schema description. Decisions `D-01`–`D-04` in [`10-ai-usage.md`](./10-ai-usage.md) are applied below.
+Working contract version: **`0.3.0`** (2026-12-16). Version `0.3.0` is an additive extension over `0.2.0`: `ANTICIPATING` adds optional zero-based `candidate_step_index` for step suggestions while keeping node-only jumps unchanged ([`ADR-0008`](./adr/0008-step-candidate-in-anticipating.md), `D-08`). Remote `mic_qa` Q&A card proposals remain deferred to a separate proposal. Fields described in prose by the proposal but without an explicit key are marked **Assumption** here and in the schema description. Decisions `D-01`–`D-04` and `D-08` in [`10-ai-usage.md`](./10-ai-usage.md) are applied below.
 
 ## 1. Scene manifest (`manifest.json`)
 
@@ -66,7 +66,7 @@ One JSON message per WebSocket frame, discriminated by `type`. Schema: [`schemas
 | --- | --- | --- | --- |
 | `AUDIO_VAD_STATE` | `LISTENING` | `{ "type": "LISTENING", "rms_level": 0.42 }` | 0–150 ms |
 | `TRANSCRIPT_UPDATE` (HUD sync, `D-02`) | `TRANSCRIPT_UPDATE` | `{ "type": "TRANSCRIPT_UPDATE", "segment_id": "seg_001", "text": "veamos los números", "is_final": true, "language": "es", "active_phrases": ["veamos los números"] }` — `active_phrases` optional | Streaming |
-| `INTENT_CANDIDATE` | `ANTICIPATING` | `{ "type": "ANTICIPATING", "candidate_node_id": "node_metrics", "confidence": 0.78 }` | 150–500 ms |
+| `INTENT_CANDIDATE` | `ANTICIPATING` | Node jump: `{ "type": "ANTICIPATING", "candidate_node_id": "node_metrics", "confidence": 0.78 }` · Step suggestion (0.3.0, `ADR-0008`): adds optional `"candidate_step_index": 0` (integer ≥ 0) | 150–500 ms |
 | `STATE_TRANSITION` | `GOTO_NODE` \| `REVEAL_STEP` \| `SHOW_QA_CARD` | `{ "type": "GOTO_NODE", "target_id": "node_metrics", "transition_ms": 450 }` · `REVEAL_STEP` adds `step_index` (integer ≥ 0) | 500–700 ms |
 | `MANUAL_OVERRIDE` | `PIN_NODE` \| `FORCE_GOTO` \| `DISMISS_QA` \| `UNDO_LAST_TRANSITION` | `{ "type": "PIN_NODE", "target_id": "node_metrics" }` · `FORCE_GOTO` requires `target_id`; `DISMISS_QA` and `UNDO_LAST_TRANSITION` need only `type` (optional `target_id` allowed) | On demand |
 | `ACTIVE_STATE_SYNC` (HUD → router, `D-01`/`D-02`) | `ACTIVE_STATE_SYNC` | `{ "type": "ACTIVE_STATE_SYNC", "state_version": 2, "active_node_id": "node_metrics", "active_step_index": 1, "pinned": false }` — optional `active_qa_id`, `undo_node_id` | On visual state change |
@@ -75,6 +75,7 @@ One JSON message per WebSocket frame, discriminated by `type`. Schema: [`schemas
 
 - `target_id` for `GOTO_NODE`, `REVEAL_STEP`, `PIN_NODE`, `FORCE_GOTO` is a `topic_id` present in the manifest. `SHOW_QA_CARD` targets a `qa_id`. Anything else is rejected with no visual change (`R-CI-03`).
 - `ANTICIPATING` is **HUD-only**. The public renderer must not treat it as a transition candidate until a confirmed `STATE_TRANSITION` arrives (`R-UI-01`).
+- **Additive remote step proposals (`ADR-0008` / `D-08`, contract `0.3.0`):** without `candidate_step_index`, `ANTICIPATING` proposes a node jump (`{ candidate_node_id, confidence }`). With optional zero-based `candidate_step_index` (integer ≥ 0, matching `step_index` in `REVEAL_STEP` and `active_step_index`), it proposes revealing that step of `candidate_node_id`. Lane B emits `candidate_step_index` only for the active node and a valid manifest step on lexical/semantic `REVEAL_STEP` candidates (including `"siguiente punto"`). Lane A validates shape and whitelist again, drops the suggestion if the node is inactive, the step is already visible or out of bounds, or a Q&A card is open, keeps preview identity and `state_version` local, and follows Accept-to-Advance: jumps and skipped steps always require confirmation; only the active node's next pending step in guided mode gets the visible ~400 ms countdown (`R-CI-03`, `R-RT-09`, `R-UI-01`). Remote `mic_qa` card proposals remain out of `0.3.0` for a separate proposal (`R-AU-02`).
 - `UNDO_LAST_TRANSITION` returns the camera to the previous node and triggers the 8–10 s blacklist (`R-RT-07`).
 - `transition_ms` is the requested transition duration (proposal example: `450`).
 - `TRANSCRIPT_UPDATE` frames share one `segment_id` between partials and the final (`is_final: true`) so the HUD replaces a segment in place instead of appending duplicates; later partials for a finalized `segment_id` are ignored (`R-UI-07`).
@@ -104,6 +105,7 @@ Found while turning §8 into schemas; full list in [`07-open-questions-and-risks
 | Event envelope | §8.2 headings name event families (`AUDIO_VAD_STATE`, …) while JSON examples carry only `type` | Message carries only `type`; family names are documentation labels |
 | Trigger vs confirmation | §8.1 says `trigger_phrases` force an immediate jump; §6 requires Accept-to-Advance confirmation | **Resolved (`D-03`, 2026-12-16):** all visual advances, including verbal triggers, follow `R-RT-09` (preload candidate in HUD + explicit confirmation); `UNDO` and manual overrides execute immediately |
 | Q&A payload keys | §8.1 describes `card_payload` contents in prose only | `title` required; `key_fact`, `visual_asset_url`, `source` are working names (Assumption) |
+| Remote step proposals | `0.2.0` `ANTICIPATING` carried only `candidate_node_id` + confidence, so `"siguiente punto"` could not preload in the HUD | **Resolved (`ADR-0008` / `D-08`, 2026-12-16):** additive contract `0.3.0` adds optional zero-based `candidate_step_index` to `ANTICIPATING`; remote `mic_qa` card proposals remain deferred to a separate proposal |
 
 ## 5. Validation
 

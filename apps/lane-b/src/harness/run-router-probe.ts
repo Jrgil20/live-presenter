@@ -2,12 +2,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import type { Manifest } from "../contracts/manifest.js";
-import {
-  createCloudRouterProviderFromEnv
-} from "../router/cloud-router-provider.js";
+import { createWhitelist, type Manifest } from "@live-presenter/contracts";
+import { createCloudRouterProviderFromEnv } from "../router/cloud-router-provider.js";
 import { RouterEngine, type RouterResult } from "../router/router-engine.js";
-import { createWhitelist } from "../whitelist/whitelist.js";
 import {
   LOCAL_FIXTURE_API_KEY,
   LOCAL_FIXTURE_MODEL,

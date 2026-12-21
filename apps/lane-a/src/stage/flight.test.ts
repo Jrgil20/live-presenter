@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { manifest } from "../manifest";
-import type { ManifestNode } from "../contracts";
+import type { ManifestNode } from "@live-presenter/contracts";
 import { CAMERA_DISTANCE, edgePairs, FlightCamera, stationPositions } from "./flight";
 
 const node = (id: string, x: number, y = 0, to: string[] = []) =>

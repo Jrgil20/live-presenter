@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import type { Manifest, ManifestNode, ManifestStep } from "../contracts";
+import type { Manifest, ManifestNode, ManifestStep } from "@live-presenter/contracts";
 import { QaCardContent, StepContent } from "../inventory/content";
 import { COUNTDOWN_MS } from "../live/proposals";
 import type { HudActions, Intent, LinkStatus, Mode, Proposal, Session, TranscriptSegment } from "../types";

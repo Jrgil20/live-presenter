@@ -98,6 +98,7 @@ Fluidity rules: interruptible springs redirect mid-flight if the speaker changes
 ## State bus and surfaces
 
 - Backend orchestrator and visual client exchange lightweight JSON messages over WebSocket (`docs/03-data-contracts.md`), decoupling inference from the 60 FPS animation loop.
+- **Remote proposal previews (`ADR-0008`, contract `0.3.0`):** `ANTICIPATING` carries private node-jump candidates (`candidate_node_id`) and optional zero-based step candidates (`candidate_step_index`) to the HUD; targets are whitelist-checked and never leave the HUD before confirmation. Remote `mic_qa` card proposals remain deferred to a separate proposal.
 - **Public screen:** minimalist 2.5D canvas, live-build reveals, fluid camera, instant Q&A backup cards, zero technical controls or teleprompter traces.
 - **Speaker HUD:** interactive node graph, bilingual streaming transcript with active phrases highlighted, private candidate preview, pending steps indicator, prominent `UNDO`, `PIN` and force buttons. Two same-origin windows on the main machine: `/hud` (speaker) and `/stage` (projector); a responsive smartphone HUD over LAN WebSocket is deferred to the next iteration.
 - **Same-machine sync:** `BroadcastChannel` between the projector window and the HUD window/tab in under 5 ms, without a complex server (`R-UI-08`).

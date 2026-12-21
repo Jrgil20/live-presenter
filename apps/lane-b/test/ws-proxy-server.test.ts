@@ -258,7 +258,7 @@ test("LaneBWsServer /ws/asr-proxy hides server API keys from browser clients and
   }
 });
 
-test("LaneBWsServer /ws/session emits contract 0.2.0 events, records /trace and rejects untrusted origins", async () => {
+test("LaneBWsServer /ws/session emits contract 0.3.0 events, records /trace and rejects untrusted origins", async () => {
   const manifest = loadExampleManifest();
   const presenterAsr = new SimulatedAsrProvider([
     { text: "veamos los números", language: "es", partials: [] }

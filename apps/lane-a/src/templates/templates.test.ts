@@ -2,6 +2,7 @@ import { Mesh } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { manifest } from "../manifest";
 import { compose, nodeKind, slotFor, supportsSlots } from "./compositions";
+import { TEMPLATE_IDS } from "./ids";
 import { defaultTemplate, findTemplate, templates } from "./index";
 import type { HeroKind } from "./types";
 
@@ -26,6 +27,10 @@ describe("registry", () => {
     expect(findTemplate("nope")).toBeNull();
     expect(findTemplate(undefined)).toBeNull();
     expect(defaultTemplate).toBe(templates[0]);
+  });
+
+  it("keeps the lightweight id list in sync with the template registry", () => {
+    expect([...TEMPLATE_IDS].sort()).toEqual(templates.map((t) => t.id).sort());
   });
 
   it.each(templates.map((t) => [t.id, t] as const))("%s builds an object for every kind of topic", (_, template) => {
