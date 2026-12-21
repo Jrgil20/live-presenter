@@ -199,6 +199,11 @@ describe("Transcript", () => {
     segmentId: "a", text: "", isFinal: true, language: "es", activePhrases: [], ...over
   });
 
+  it("shows an empty state when there is no transcript yet", () => {
+    setup();
+    expect(screen.getByText("Sin transcripción todavía")).toBeTruthy();
+  });
+
   it("highlights case-insensitively, merges overlaps, tolerates regex chars and absent phrases", () => {
     setup({ segments: [seg({ text: "Veamos los números (p95) ahora", activePhrases: ["los NÚMEROS", "números (p95)", "[nada", "ausente", ""] })] });
     const marks = [...document.querySelectorAll("mark")];
@@ -225,8 +230,8 @@ describe("Transcript", () => {
 describe("Status", () => {
   it("reads listening and link in plain words", () => {
     setup({ listening: true, link: "offline" });
-    expect(screen.getByText("Escuchando")).toBeTruthy();
-    expect(screen.getByText("Sin conexión de voz. El teclado funciona.")).toBeTruthy();
+    expect(screen.getByText("Escuchando").getAttribute("aria-live")).toBe("polite");
+    expect(screen.getByText("Sin conexión de voz. El teclado funciona.").getAttribute("aria-live")).toBe("polite");
     cleanup();
     setup({ listening: false });
     expect(screen.getByText("En silencio")).toBeTruthy();
