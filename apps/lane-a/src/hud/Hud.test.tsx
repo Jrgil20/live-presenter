@@ -121,10 +121,11 @@ describe("Proposal", () => {
     expect(delay).toBeGreaterThan(-400);
   });
 
-  it("has no countdown without countdownEndsAt", () => {
+  it("has no countdown without countdownEndsAt but keeps the reserved slot", () => {
     setup({ proposal: proposal() });
     expect(screen.queryByText("Avanza solo")).toBeNull();
     expect(document.querySelector("[data-countdown]")).toBeNull();
+    expect(document.querySelector(".countdown")).toBeTruthy();
   });
 });
 
@@ -230,11 +231,34 @@ describe("Transcript", () => {
 describe("Status", () => {
   it("reads listening and link in plain words", () => {
     setup({ listening: true, link: "offline" });
-    expect(screen.getByText("Escuchando").getAttribute("aria-live")).toBe("polite");
-    expect(screen.getByText("Sin conexión de voz. El teclado funciona.").getAttribute("aria-live")).toBe("polite");
+    expect(screen.getByText("Escuchando")).toBeTruthy();
+    expect(screen.getByText("Sin conexión de voz. El teclado funciona.")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Se perdió la conexión de voz");
     cleanup();
-    setup({ listening: false });
+    setup({ listening: false, link: "online" });
     expect(screen.getByText("En silencio")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("announces new suggestions in a polite live region", () => {
+    const props = {
+      manifest, session: session(), mode: "copilot" as const, segments: [], listening: false, link: "online" as const,
+      notice: null, templateId: null, scenarios: [], actions: actions()
+    };
+    render(<Hud {...props} proposal={proposal()} />);
+    const region = document.querySelector('[aria-live="polite"][aria-atomic="true"]');
+    expect(region?.textContent).toBe("Nueva sugerencia: Ir a Métricas de diseño, 82%.");
+  });
+
+  it("announces undo in a polite live region", () => {
+    const props = {
+      manifest, mode: "copilot" as const, segments: [], listening: false, link: "online" as const,
+      proposal: null, notice: null, templateId: null, scenarios: [], actions: actions()
+    };
+    const history = [{ nodeId: "node_intro", stepIndex: 0, qaId: null }];
+    const { rerender } = render(<Hud {...props} session={session({}, history)} />);
+    rerender(<Hud {...props} session={session({}, [])} />);
+    expect(document.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent).toContain("Transición deshecha");
   });
 
   it("puts notice in a polite live region that exists even when empty", () => {
