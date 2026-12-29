@@ -110,20 +110,23 @@ The HUD is dark for a dim lectern. Its colours live in `src/tokens.css`.
 
 ### Several HUD windows
 
-- One HUD drives the stage: the last one opened, or the last one where the speaker pressed "Usar este panel". The others say so and send nothing to the stage or Lane B.
-- HUD windows find each other on their own `BroadcastChannel`, never on the stage channel. Each one holds a Web Lock, which the browser frees when the window closes, reloads or crashes.
-- If the driving HUD goes away, no other takes over by itself: the stage only changes when the speaker asks (R-UI-01).
+- One HUD drives the stage: the first one opened, or the last one where the speaker pressed "Usar este panel". That button moves the stage to the view of that HUD.
+- A HUD opened while another drives starts passive. It says so and sends nothing to the stage or Lane B, not even after a voice reconnect. Its controls only change its own private view.
+- Lane B events reach every open HUD, but its suggestions, undo and notices only act in the one that drives. A passive HUD still shows the transcript and the microphone.
+- One Web Lock stands for the stage, so two HUDs can never drive at once. The browser frees it when the window closes, reloads or crashes. A new HUD waits up to 500 ms for it, so a reload gets the stage back.
+- If the driving HUD goes away, no open HUD takes over by itself: it says that nobody drives and waits for the speaker (R-UI-01). A HUD opened or reloaded while nobody drives does take the stage.
+- HUD windows find each other on their own `BroadcastChannel`, never on the stage channel.
 
 ### Reload, notices and focus
 
-- `sessionStorage` keeps the view and its undo history in one entry. Every history entry is checked against the manifest, and one bad entry drops the whole history. The 9 s undo block and the trace are not kept.
+- `sessionStorage` keeps the view, its undo history and the 9 s undo block in one entry. Every history entry is checked against the manifest, and one bad entry drops the whole history. The block keeps its original end time, and is dropped if it is outside the manifest or longer than 9 s. The trace is not kept.
 - A notice expires after 8 s or on the next accepted action. A repeat is announced again.
 - Unavailable buttons use `aria-disabled` and do nothing, so they keep keyboard focus. When a focused control is removed, focus moves to its section. After a pointer click nothing keeps focus, so `Enter` still accepts.
 - With reduced motion the guided countdown fills in four still blocks (R-RT-09).
 
 ### Approval
 
-Before going live the HUD lists every node, step and card with its image and source. Approving stores name, time and a SHA-256 of the canonical manifest plus the bytes of every referenced asset. The name field and the button stay visible while reviewing. A missing asset blocks approval. Any later change requires a new approval (D4). "Revisar contenido" in the HUD lists the same content read-only and never writes the approval record.
+Before going live the HUD lists every node, step and card with its image and source. Approving stores name, time and a SHA-256 of the canonical manifest plus the bytes of every referenced asset. The name field and the button stay visible while reviewing. A missing asset blocks approval. "Reintentar" moves focus to the status while it checks, then to the button again or to the title of the review. Any later change requires a new approval (D4). "Revisar contenido" in the HUD lists the same content read-only and never writes the approval record.
 
 ## Work split
 
