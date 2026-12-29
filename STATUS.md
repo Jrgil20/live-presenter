@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-29
 
-Contracts `0.3.0` and both lane slices are implemented. The **minimal viable MVP** scope is defined: Lane A provides the stage/HUD with 15 templates, keyboard controls, simulated voice events and Accept-to-Advance for remote node/step proposals (`ADR-0008`); Lane B provides gapless raw-PCM `/ws/session` audio forwarding, consonant-preserving VAD, ASR/router stability, RunPod/OpenAI-Whisper/vLLM env adapters, plus `/ws/session`, `/ws/asr-proxy`, `/health`, `/trace` and `ANTICIPATING` node/step proposals (`candidate_step_index`); the HUD forwards executed transitions to Lane B's `/trace`. A deterministic local loopback harness verifies HUD state sync, `/trace` order, `HOLD` abstention and undo/blacklist behavior (`apps/lane-b/evidence/2026-12-16-i1-automated-verification.json`). Browser/human rehearsal and the remaining product decisions (remote `mic_qa` card proposals, microphone ownership, template storage, S3/A5/I3) are still pending.
+Contracts `0.3.0` and both lane slices are implemented. The **minimal viable MVP** scope is defined: Lane A provides the stage/HUD with 15 templates, keyboard controls, simulated voice events and Accept-to-Advance for remote node/step proposals (`ADR-0008`); Lane B provides gapless raw-PCM `/ws/session` audio forwarding, consonant-preserving VAD, ASR/router stability, RunPod/OpenAI-Whisper/vLLM env adapters, plus `/ws/session`, `/ws/asr-proxy`, `/health`, `/trace` and `ANTICIPATING` node/step proposals (`candidate_step_index`); the HUD forwards executed transitions to Lane B's `/trace`. A deterministic local loopback harness verifies HUD state sync, `/trace` order, `HOLD` abstention and undo/blacklist behavior (`apps/lane-b/evidence/2026-12-16-i1-automated-verification.json`). The RunPod Whisper and vLLM router seams were smoke-tested live on 2026-12-29 (not a `D-07` benchmark). Browser/human rehearsal and the remaining product decisions (remote `mic_qa` card proposals, microphone ownership, template storage, S3/A5/I3) are still pending.
 
 ## Done
 
@@ -18,14 +18,15 @@ Contracts `0.3.0` and both lane slices are implemented. The **minimal viable MVP
 - Reference manifest with 4 nodes + 3 Q&A cards and an event sequence example (`examples/`), with the four demo images in `apps/lane-a/public/assets/`.
 - Automated I1 loopback evidence (`apps/lane-b/evidence/2026-12-16-i1-automated-verification.json`): HUD state sync, `/trace` order, `HOLD` with no public candidate/trace entry, immediate undo during cooldown and 8–10 s node blacklist. Browser live 1→4→2 rehearsal and human I3 pilot sign-off remain pending.
 - Additive contract `0.3.0` remote step proposals (`ADR-0008` / `D-08`): schema, examples, docs/03, ADR-0005 and ADR-0008 updated together; Lane B emits and Lane A receives/validates remote `REVEAL_STEP` candidates (`candidate_step_index`) with Accept-to-Advance/guided countdown tests; remote `mic_qa` card proposals remain deferred to a separate proposal.
-- Minimal-MVP evidence: local WAV preflight/simulated replay, local loopback semantic probes and `agy` external CLI simulation; real cloud/RunPod provider benchmarks and Google live integrations are post-MVP.
+- Live RunPod smoke validation (2026-12-29, [`apps/lane-b/evidence/2026-12-29-live-runpod-validation.md`](./apps/lane-b/evidence/2026-12-29-live-runpod-validation.md)): `runpod-whisper` with `faster-whisper-small` completed three real takes with 0 degraded events, and the vLLM router path with `Qwen2.5-3B-Instruct` returned valid decisions for six utterances. Transcripts had errors and hallucinations, and the 3B router missed three of six intents. Pods terminated; about $0.36 spent.
+- Minimal-MVP evidence: local WAV preflight/simulated replay, local loopback semantic probes and `agy` external CLI simulation; real provider benchmarks (`D-07`) and Google live integrations are post-MVP.
 
 ## Next step (minimal viable MVP)
 
 - **Both:** resolve the remaining open product decisions in the [Lane A spec](./odd/tasks/lane-a-stage-hud.md#open-with-jesús) — remote `mic_qa` card proposals, microphone capture ownership and template storage — then connect lanes end-to-end in a browser (`I1`) using `VITE_LANE_B_URL`, rehearse interruption (`I2`) and record pilot results (`I3`).
 - **Lane A (Jean):** complete target projector/display and accessibility check (`A5`), and final look review of the 15 templates.
 - **Both:** approve demo content jointly (`S3`); validate physical microphone/PTT capture only if the MVP demo includes live voice.
-- **Post-MVP (not MVP blockers):** real AssemblyAI/Deepgram `D-07` benchmark with WER/precision/false-positive/cost evidence, live real-key semantic `RouterProvider` validation, Google Cloud STT V2 gRPC proxy and Gemini live evaluation, optional local `faster-whisper` worker.
+- **Post-MVP (not MVP blockers):** real AssemblyAI/Deepgram `D-07` benchmark with WER/precision/false-positive/cost evidence, live real-key semantic `RouterProvider` validation, Google Cloud STT V2 gRPC proxy and Gemini live evaluation, optional local `faster-whisper` worker, and larger ASR/router models than the ones smoke-tested on RunPod.
 
 Open contract questions are listed in `docs/07-open-questions-and-risks.md` and the Lane A spec; provider evaluation is in `docs/11-audio-provider-evaluation.md`.
 

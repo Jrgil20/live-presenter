@@ -1,0 +1,302 @@
+{
+  "role": "mic_presenter",
+  "providerLabel": "runpod-whisper:Systran/faster-whisper-small",
+  "audioDurationMs": 52862.3125,
+  "chunksSent": 1058,
+  "chunkDurationMs": 50,
+  "pacingMultiplier": 1,
+  "elapsedMs": 54888.849547000005,
+  "asrMetrics": {
+    "partialFrames": 0,
+    "finalFrames": 13,
+    "uniqueSegments": 13,
+    "retractedSegments": 0,
+    "latePartialsAfterFinal": 0,
+    "degradedEvents": 0,
+    "deliveryLatency": {
+      "count": 13,
+      "p50Ms": 29.507,
+      "p95Ms": 695.001,
+      "maxMs": 695.001
+    }
+  },
+  "lexicalMetrics": {
+    "evaluations": 13,
+    "preloads": 0,
+    "undos": 0,
+    "holds": 13,
+    "qaPreloads": 0,
+    "qaOffInventory": 0,
+    "processingLatency": {
+      "count": 13,
+      "p50Ms": 0.188,
+      "p95Ms": 1.901,
+      "maxMs": 1.901
+    }
+  },
+  "semanticMetrics": {
+    "evaluations": 0,
+    "preloads": 0,
+    "holds": 0,
+    "unknowns": 0,
+    "processingLatency": {
+      "count": 0,
+      "p50Ms": null,
+      "p95Ms": null,
+      "maxMs": null
+    }
+  },
+  "statusHistory": [
+    {
+      "atMs": 213.212972,
+      "audioOffsetMs": 0,
+      "status": {
+        "state": "listening"
+      }
+    },
+    {
+      "atMs": 55101.785089,
+      "audioOffsetMs": 52862.3125,
+      "status": {
+        "state": "stopped"
+      }
+    }
+  ],
+  "frames": [
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_001",
+        "text": "RouterProvider, RouterProvider, HUD",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 5975.446346,
+      "audioOffsetMs": 5750,
+      "sinceLastChunkSentMs": 23.90929799999958,
+      "lexicalDurationMs": 1.9009460000006584,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_002",
+        "text": "Lo dejamos para charlarlo. A diferencia de la arquitectura anterior, esta",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 9561.911326,
+      "audioOffsetMs": 9300,
+      "sinceLastChunkSentMs": 41.21291799999926,
+      "lexicalDurationMs": 0.183299000000261,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_003",
+        "text": "la versión mantiene el control del ponente.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 13587.843305,
+      "audioOffsetMs": 13300,
+      "sinceLastChunkSentMs": 44.88440900000023,
+      "lexicalDurationMs": 0.1929710000003979,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_004",
+        "text": "Para volver atrás en la historia, tendríamos que revisar el proyecto antiguo.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 17843.854206,
+      "audioOffsetMs": 17550,
+      "sinceLastChunkSentMs": 32.10032100000171,
+      "lexicalDurationMs": 0.6276900000011665,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_005",
+        "text": "Veamos los números más adelante, no obra.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 21826.765017,
+      "audioOffsetMs": 21500,
+      "sinceLastChunkSentMs": 29.891374000002543,
+      "lexicalDurationMs": 0.26180899999963003,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_006",
+        "text": "No pasemos al siguiente punto todavía, primero quiero explicar esta idea.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 25939.242607,
+      "audioOffsetMs": 25600,
+      "sinceLastChunkSentMs": 6.917177999999694,
+      "lexicalDurationMs": 0.15684799999871757,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_007",
+        "text": "RouterProvider.com",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 29873.404221,
+      "audioOffsetMs": 29500,
+      "sinceLastChunkSentMs": 11.613891000000876,
+      "lexicalDurationMs": 0.11425600000075065,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_008",
+        "text": "RouterProvider, RouterProvider,",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 33694.923064,
+      "audioOffsetMs": 33300,
+      "sinceLastChunkSentMs": 8.781691000003775,
+      "lexicalDurationMs": 0.09936300000117626,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_009",
+        "text": "si equivoco, por eso existe el modo manual.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 37711.593241,
+      "audioOffsetMs": 37250,
+      "sinceLastChunkSentMs": 43.069844000005105,
+      "lexicalDurationMs": 0.20394600000145147,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_010",
+        "text": "No vamos a usar en bendis suelte como mombra al fijo de coseno.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 42006.44271,
+      "audioOffsetMs": 41550,
+      "sinceLastChunkSentMs": 6.1757590000052005,
+      "lexicalDurationMs": 0.18804200000158744,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_011",
+        "text": "ڈلگیم پہن ریا پن سار بولویرا ڈراح پر اکین ڈلگیم ڈلگیم ڈلگیم ڈلگیم ڈلگیم ڈلگیم",
+        "is_final": true,
+        "language": "ur"
+      },
+      "receivedAtMs": 45998.908158,
+      "audioOffsetMs": 45500,
+      "sinceLastChunkSentMs": 29.507378999995126,
+      "lexicalDurationMs": 0.38859599999705097,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_012",
+        "text": "lo que veremos que retrocede a la presentación.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 50008.45032,
+      "audioOffsetMs": 49500,
+      "sinceLastChunkSentMs": 17.641568000006373,
+      "lexicalDurationMs": 0.1554679999971995,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_013",
+        "text": "¿Deberíamos ver las métricas de costo ahora? No, todavía no.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 54106.072388,
+      "audioOffsetMs": 52862.3125,
+      "sinceLastChunkSentMs": 695.0008030000026,
+      "lexicalDurationMs": 0.18707500000164146,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    }
+  ],
+  "semanticDecisions": []
+}
