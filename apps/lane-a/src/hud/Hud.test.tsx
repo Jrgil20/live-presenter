@@ -233,11 +233,49 @@ describe("Status", () => {
     setup({ listening: true, link: "offline" });
     expect(screen.getByText("Escuchando")).toBeTruthy();
     expect(screen.getByText("Sin conexión de voz. El teclado funciona.")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain("Se perdió la conexión de voz");
     cleanup();
     setup({ listening: false, link: "online" });
     expect(screen.getByText("En silencio")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  describe("voice alert", () => {
+    const props = {
+      manifest, session: session(), proposal: null, mode: "copilot" as const, segments: [], listening: false,
+      notice: null, templateId: null, scenarios: [], actions: actions()
+    };
+    const alertText = () => screen.queryByRole("alert")?.textContent;
+
+    it("stays quiet when no voice was ever connected", () => {
+      const { rerender } = render(<Hud {...props} link="offline" />);
+      rerender(<Hud {...props} link="offline" notice="Ya está en pantalla." />);
+      expect(alertText()).toBeUndefined();
+      expect(screen.getByText("Sin conexión de voz. El teclado funciona.")).toBeTruthy();
+    });
+
+    it("announces a lost link once, keeps it through the retries and clears it when voice returns", () => {
+      const { rerender } = render(<Hud {...props} link="online" />);
+      rerender(<Hud {...props} link="offline" />);
+      const alert = screen.getByRole("alert");
+      expect(alert.textContent).toContain("Se perdió la conexión de voz");
+      for (const link of ["connecting", "offline", "connecting"] as const) {
+        rerender(<Hud {...props} link={link} />);
+        // Same element, same text: nothing new for a screen reader to read.
+        expect(screen.getByRole("alert")).toBe(alert);
+        expect(alert.textContent).toContain("Se perdió la conexión de voz");
+      }
+      rerender(<Hud {...props} link="online" />);
+      expect(alertText()).toBeUndefined();
+      rerender(<Hud {...props} link="offline" />);
+      expect(alertText()).toContain("Se perdió");
+    });
+
+    it("does not call it a loss when the first connection fails", () => {
+      const { rerender } = render(<Hud {...props} link="connecting" />);
+      expect(alertText()).toBeUndefined();
+      rerender(<Hud {...props} link="offline" />);
+      expect(alertText()).toContain("No se pudo conectar con la voz");
+    });
   });
 
   it("announces new suggestions in a polite live region", () => {
@@ -311,6 +349,16 @@ describe("Focus after click", () => {
     b.focus();
     fireEvent.click(b, { detail: 1 });
     expect(document.activeElement).not.toBe(b);
+  });
+
+  it("does not leave focus on Plantillas after a click, so Enter cannot reopen the list", async () => {
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    setup();
+    const b = btn("Plantillas");
+    b.focus();
+    fireEvent.click(b, { detail: 1 });
+    expect(document.activeElement).not.toBe(b);
+    expect(await screen.findByRole("heading", { name: "Plantillas", hidden: true })).toBeTruthy();
   });
 
   it("keeps focus after keyboard activation", () => {
