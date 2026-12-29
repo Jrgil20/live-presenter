@@ -12,3 +12,19 @@ export function readEnv(env: NodeJS.ProcessEnv, ...names: readonly string[]): st
   }
   return undefined;
 }
+
+/**
+ * Whether `url` is served by OpenAI itself. Compares the parsed origin, so other
+ * hosts, plain HTTP and look-alike names never qualify for `OPENAI_API_KEY`.
+ */
+export function isOpenAiUrl(url: string): boolean {
+  return hasOrigin(url, "https://api.openai.com");
+}
+
+export function hasOrigin(url: string, origin: string): boolean {
+  try {
+    return new URL(url).origin === origin;
+  } catch {
+    return false;
+  }
+}

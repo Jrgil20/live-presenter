@@ -1,4 +1,4 @@
-import { readEnv } from "../env.js";
+import { hasOrigin, isOpenAiUrl, readEnv } from "../env.js";
 import type {
   QaSemanticMatchDecision,
   QaSemanticMatcher,
@@ -422,26 +422,54 @@ export class CloudQaSemanticMatcher implements QaSemanticMatcher {
   }
 }
 
+/**
+ * Builds the semantic router transport from the environment, or returns
+ * `undefined` when no router is configured. Each key only goes to its own provider:
+ *
+ * - No `ROUTER_PROVIDER`: only `ANTHROPIC_API_KEY`, then `OPENAI_API_KEY`, enable
+ *   the router, and only at that provider's own URL. Any other `ROUTER_BASE_URL`
+ *   needs an explicit `ROUTER_PROVIDER`.
+ * - `openai` / `openai-compatible`: `ROUTER_API_KEY`, or `OPENAI_API_KEY` when the
+ *   URL is OpenAI's. Other URLs get `ROUTER_API_KEY` or no key.
+ * - `runpod` / `vllm`: `ROUTER_API_KEY`, then `RUNPOD_API_KEY`, never an OpenAI URL.
+ * - `anthropic` / `gemini`: their own key, also at an explicit `ROUTER_BASE_URL`.
+ */
 export function createJsonTransportFromEnv(
   env: NodeJS.ProcessEnv = process.env,
   fetchFn?: FetchLike
 ): JsonCompletionTransport | undefined {
   const explicitProvider = readEnv(env, "ROUTER_PROVIDER")?.toLowerCase();
-  const anthropicKey = readEnv(env, "ANTHROPIC_API_KEY");
-  const openAiKey = readEnv(env, "ROUTER_API_KEY", "RUNPOD_API_KEY", "OPENAI_API_KEY");
-  const geminiKey = readEnv(env, "GEMINI_API_KEY", "GOOGLE_API_KEY");
   const baseUrl = readEnv(env, "ROUTER_BASE_URL");
   const model = readEnv(env, "ROUTER_MODEL");
   const useJsonResponseFormat = readEnv(env, "ROUTER_JSON_MODE")?.toLowerCase() !== "false";
+  const provider = explicitProvider ?? resolveImplicitProvider(env, baseUrl);
 
-  if (explicitProvider === "gemini" || explicitProvider === "google") {
-    if (!geminiKey) {
+  if (provider === undefined) {
+    return undefined;
+  }
+
+  if (provider === "anthropic") {
+    const apiKey = readEnv(env, "ANTHROPIC_API_KEY");
+    if (!apiKey) {
+      throw new Error("ANTHROPIC_API_KEY is required when ROUTER_PROVIDER=anthropic");
+    }
+    return new AnthropicJsonTransport({
+      apiKey,
+      ...(model ? { model } : {}),
+      ...(baseUrl ? { endpointUrl: baseUrl } : {}),
+      ...(fetchFn === undefined ? {} : { fetchFn })
+    });
+  }
+
+  if (provider === "gemini" || provider === "google") {
+    const apiKey = readEnv(env, "GEMINI_API_KEY", "GOOGLE_API_KEY");
+    if (!apiKey) {
       throw new Error(
         "GEMINI_API_KEY or GOOGLE_API_KEY is required when ROUTER_PROVIDER=gemini"
       );
     }
     return new OpenAiCompatibleJsonTransport({
-      apiKey: geminiKey,
+      apiKey,
       model: model ?? DEFAULT_GEMINI_MODEL,
       baseUrl: baseUrl ?? DEFAULT_GEMINI_BASE_URL,
       useJsonResponseFormat,
@@ -449,58 +477,61 @@ export function createJsonTransportFromEnv(
     });
   }
 
-  if (explicitProvider === "runpod" || explicitProvider === "vllm") {
+  let apiKey: string | undefined;
+  if (provider === "runpod" || provider === "vllm") {
     if (!baseUrl) {
+      throw new Error(`ROUTER_BASE_URL is required when ROUTER_PROVIDER=${provider}`);
+    }
+    if (isOpenAiUrl(baseUrl)) {
+      throw new Error(`ROUTER_PROVIDER=${provider} cannot use an OpenAI ROUTER_BASE_URL`);
+    }
+    apiKey = readEnv(env, "ROUTER_API_KEY", "RUNPOD_API_KEY");
+  } else if (provider === "openai" || provider === "openai-compatible") {
+    const targetsOpenAi = isOpenAiUrl(baseUrl ?? DEFAULT_OPENAI_BASE_URL);
+    // Without an explicit provider, ROUTER_API_KEY may belong to another service.
+    const routerKey = explicitProvider === undefined ? undefined : readEnv(env, "ROUTER_API_KEY");
+    apiKey = routerKey ?? (targetsOpenAi ? readEnv(env, "OPENAI_API_KEY") : undefined);
+    if (!apiKey && targetsOpenAi) {
       throw new Error(
-        `ROUTER_BASE_URL is required when ROUTER_PROVIDER=${explicitProvider}`
+        `ROUTER_API_KEY or OPENAI_API_KEY is required when ROUTER_PROVIDER=${provider} uses OpenAI`
       );
     }
-    return new OpenAiCompatibleJsonTransport({
-      ...(openAiKey ? { apiKey: openAiKey } : {}),
-      ...(model ? { model } : {}),
-      baseUrl,
-      useJsonResponseFormat,
-      ...(fetchFn === undefined ? {} : { fetchFn })
-    });
+  } else {
+    throw new Error(`Unsupported ROUTER_PROVIDER: ${provider}`);
   }
 
-  if (explicitProvider === "anthropic" || (explicitProvider === undefined && anthropicKey)) {
-    if (!anthropicKey) {
-      throw new Error("ANTHROPIC_API_KEY is required when ROUTER_PROVIDER=anthropic");
-    }
-    return new AnthropicJsonTransport({
-      apiKey: anthropicKey,
-      ...(model ? { model } : {}),
-      ...(baseUrl ? { endpointUrl: baseUrl } : {}),
-      ...(fetchFn === undefined ? {} : { fetchFn })
-    });
-  }
+  return new OpenAiCompatibleJsonTransport({
+    ...(apiKey ? { apiKey } : {}),
+    ...(model ? { model } : {}),
+    ...(baseUrl ? { baseUrl } : {}),
+    useJsonResponseFormat,
+    ...(fetchFn === undefined ? {} : { fetchFn })
+  });
+}
 
-  if (
-    explicitProvider === "openai-compatible" ||
-    explicitProvider === "openai" ||
-    (explicitProvider === undefined && openAiKey)
-  ) {
-    const normalizedBase = baseUrl ? baseUrl.replace(/\/+$/, "") : DEFAULT_OPENAI_BASE_URL;
-    const isCustomBaseUrl = normalizedBase !== DEFAULT_OPENAI_BASE_URL;
-    if (!openAiKey && !isCustomBaseUrl) {
-      throw new Error(
-        "ROUTER_API_KEY, RUNPOD_API_KEY or OPENAI_API_KEY is required when ROUTER_PROVIDER=openai-compatible"
-      );
-    }
-    return new OpenAiCompatibleJsonTransport({
-      ...(openAiKey ? { apiKey: openAiKey } : {}),
-      ...(model ? { model } : {}),
-      ...(baseUrl ? { baseUrl } : {}),
-      useJsonResponseFormat,
-      ...(fetchFn === undefined ? {} : { fetchFn })
-    });
+/** Picks a provider from its own key alone, refusing to pair that key with another service's URL. */
+function resolveImplicitProvider(
+  env: NodeJS.ProcessEnv,
+  baseUrl: string | undefined
+): "anthropic" | "openai" | undefined {
+  const provider = readEnv(env, "ANTHROPIC_API_KEY")
+    ? "anthropic"
+    : readEnv(env, "OPENAI_API_KEY")
+      ? "openai"
+      : undefined;
+  if (provider === undefined || baseUrl === undefined) {
+    return provider;
   }
-
-  if (explicitProvider !== undefined) {
-    throw new Error(`Unsupported ROUTER_PROVIDER: ${explicitProvider}`);
+  const isOwnUrl =
+    provider === "openai"
+      ? isOpenAiUrl(baseUrl)
+      : hasOrigin(baseUrl, new URL(DEFAULT_ANTHROPIC_ENDPOINT).origin);
+  if (!isOwnUrl) {
+    throw new Error(
+      "ROUTER_PROVIDER is required when ROUTER_BASE_URL is not the default provider's own URL"
+    );
   }
-  return undefined;
+  return provider;
 }
 
 export function createCloudRouterProviderFromEnv(
