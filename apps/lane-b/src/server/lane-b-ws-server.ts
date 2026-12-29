@@ -26,6 +26,7 @@ import { QaRouter, type QaRouteResult, type QaSemanticMatcher } from "../router/
 import { RouterEngine, type RouterCandidate } from "../router/router-engine.js";
 import type { RouterProvider } from "../router/router-provider.js";
 import { TransitionTrace } from "../trace/transition-trace.js";
+import { DEFAULT_LANE_B_HOST } from "./server-config.js";
 import {
   WS_OPCODE_BINARY,
   WS_OPCODE_CLOSE,
@@ -248,7 +249,8 @@ function acceptWebSocketUpgrade(
 export async function createLaneBWsServer(
   options: LaneBWsServerOptions
 ): Promise<LaneBWsServerHandle> {
-  const host = options.host ?? "127.0.0.1";
+  // A blank host would make Node listen on every interface.
+  const host = options.host?.trim() || DEFAULT_LANE_B_HOST;
   const port = options.port ?? 0;
   const languageHint = options.languageHint ?? DEFAULT_ASR_LANGUAGE_HINT;
   const now = options.now ?? Date.now;

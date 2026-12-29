@@ -1,3 +1,4 @@
+import { readEnv } from "../env.js";
 import type {
   QaSemanticMatchDecision,
   QaSemanticMatcher,
@@ -425,12 +426,13 @@ export function createJsonTransportFromEnv(
   env: NodeJS.ProcessEnv = process.env,
   fetchFn?: FetchLike
 ): JsonCompletionTransport | undefined {
-  const explicitProvider = env.ROUTER_PROVIDER?.trim().toLowerCase();
-  const anthropicKey = env.ANTHROPIC_API_KEY?.trim();
-  const openAiKey = (env.ROUTER_API_KEY ?? env.RUNPOD_API_KEY ?? env.OPENAI_API_KEY)?.trim();
-  const geminiKey = (env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY)?.trim();
-  const baseUrl = env.ROUTER_BASE_URL?.trim();
-  const useJsonResponseFormat = env.ROUTER_JSON_MODE?.trim().toLowerCase() !== "false";
+  const explicitProvider = readEnv(env, "ROUTER_PROVIDER")?.toLowerCase();
+  const anthropicKey = readEnv(env, "ANTHROPIC_API_KEY");
+  const openAiKey = readEnv(env, "ROUTER_API_KEY", "RUNPOD_API_KEY", "OPENAI_API_KEY");
+  const geminiKey = readEnv(env, "GEMINI_API_KEY", "GOOGLE_API_KEY");
+  const baseUrl = readEnv(env, "ROUTER_BASE_URL");
+  const model = readEnv(env, "ROUTER_MODEL");
+  const useJsonResponseFormat = readEnv(env, "ROUTER_JSON_MODE")?.toLowerCase() !== "false";
 
   if (explicitProvider === "gemini" || explicitProvider === "google") {
     if (!geminiKey) {
@@ -440,8 +442,8 @@ export function createJsonTransportFromEnv(
     }
     return new OpenAiCompatibleJsonTransport({
       apiKey: geminiKey,
-      model: env.ROUTER_MODEL ?? DEFAULT_GEMINI_MODEL,
-      baseUrl: baseUrl && baseUrl.length > 0 ? baseUrl : DEFAULT_GEMINI_BASE_URL,
+      model: model ?? DEFAULT_GEMINI_MODEL,
+      baseUrl: baseUrl ?? DEFAULT_GEMINI_BASE_URL,
       useJsonResponseFormat,
       ...(fetchFn === undefined ? {} : { fetchFn })
     });
@@ -455,7 +457,7 @@ export function createJsonTransportFromEnv(
     }
     return new OpenAiCompatibleJsonTransport({
       ...(openAiKey ? { apiKey: openAiKey } : {}),
-      ...(env.ROUTER_MODEL ? { model: env.ROUTER_MODEL } : {}),
+      ...(model ? { model } : {}),
       baseUrl,
       useJsonResponseFormat,
       ...(fetchFn === undefined ? {} : { fetchFn })
@@ -468,7 +470,7 @@ export function createJsonTransportFromEnv(
     }
     return new AnthropicJsonTransport({
       apiKey: anthropicKey,
-      ...(env.ROUTER_MODEL ? { model: env.ROUTER_MODEL } : {}),
+      ...(model ? { model } : {}),
       ...(baseUrl ? { endpointUrl: baseUrl } : {}),
       ...(fetchFn === undefined ? {} : { fetchFn })
     });
@@ -488,14 +490,14 @@ export function createJsonTransportFromEnv(
     }
     return new OpenAiCompatibleJsonTransport({
       ...(openAiKey ? { apiKey: openAiKey } : {}),
-      ...(env.ROUTER_MODEL ? { model: env.ROUTER_MODEL } : {}),
+      ...(model ? { model } : {}),
       ...(baseUrl ? { baseUrl } : {}),
       useJsonResponseFormat,
       ...(fetchFn === undefined ? {} : { fetchFn })
     });
   }
 
-  if (explicitProvider !== undefined && explicitProvider.length > 0) {
+  if (explicitProvider !== undefined) {
     throw new Error(`Unsupported ROUTER_PROVIDER: ${explicitProvider}`);
   }
   return undefined;

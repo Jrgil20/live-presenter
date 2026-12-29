@@ -69,7 +69,9 @@ which also carries HUD state and manual controls (`R-AU-07`).
 ## Environment
 
 Copy root `.env.example` to `.env` (never commit secrets) or export the
-variables in the shell. `ASR_PROVIDER` selects:
+variables in the shell. Every variable is optional, and a blank or
+whitespace-only value counts as unset: a blank `LANE_B_HOST` stays on loopback
+and a blank key does not hide its fallback. `ASR_PROVIDER` selects:
 
 - `simulated` (default, empty on server) or `scripted` (built-in demo utterances over `/ws/session`)
 - `assemblyai` (`ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_MODEL`) or `deepgram` (`DEEPGRAM_API_KEY`, `DEEPGRAM_MODEL`)
