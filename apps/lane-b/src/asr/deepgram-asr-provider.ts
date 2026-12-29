@@ -111,6 +111,8 @@ function collectLanguageTags(alternative: Record<string, unknown>): string[] {
  * `keyterm` query parameters (mid-stream `Configure` for `updateBias`).
  */
 export class DeepgramAsrProvider implements AsrProvider {
+  readonly audioInputMode = "raw-pcm" as const;
+
   private readonly apiKey: string;
   private readonly model: string;
   private readonly socketFactory: AsrSocketFactory;

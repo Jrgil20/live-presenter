@@ -1,6 +1,10 @@
 import { DropOldestBuffer } from "../audio/drop-oldest-buffer.js";
 import { PCM_SAMPLE_RATE_HZ } from "../audio/pcm.js";
-import { VadSegmenter, type VadSegmenterOptions } from "../audio/vad-segmenter.js";
+import {
+  VadSegmenter,
+  type VadOutput,
+  type VadSegmenterOptions
+} from "../audio/vad-segmenter.js";
 import type { TranscriptUpdateEvent } from "@live-presenter/contracts";
 import {
   DEFAULT_ASR_LANGUAGE_HINT,
@@ -30,8 +34,8 @@ export interface WhisperWindowResponse {
 }
 
 /**
- * Injectable transcription backend for an external local Whisper /
- * `faster-whisper` worker (HTTP/IPC/WASM). Keeps Lane B free of native
+ * Injectable transcription backend for an external local or remote Whisper /
+ * `faster-whisper` worker (HTTP/IPC/WASM/RunPod). Keeps Lane B free of native
  * Python/PortAudio dependencies (`D-06`).
  */
 export interface WhisperWindowTranscriber {
@@ -43,6 +47,10 @@ export interface LocalWhisperAsrProviderOptions {
   readonly vad?: Omit<VadSegmenterOptions, "role">;
   readonly queueCapacity?: number;
   readonly segmentIdPrefix?: string;
+  /** Emit cumulative partial transcriptions mid-utterance (default true). Set false for remote WAN workers. */
+  readonly emitPartials?: boolean;
+  /** Auto-flush an active utterance if no audio chunks arrive for this duration (e.g. PTT release or mic mute). */
+  readonly idleFlushMs?: number;
 }
 
 interface PendingWindowJob {
@@ -69,26 +77,34 @@ export function buildWhisperDomainPrompt(
 }
 
 /**
- * Optional local Whisper / `faster-whisper` adapter behind `AsrProvider` (`D-06`).
+ * Optional local/remote Whisper / `faster-whisper` adapter behind `AsrProvider` (`D-06`).
  *
- * - Gates audio with `VadSegmenter` using short overlapping windows (never 20 s
- *   chunks or 0.8 s silence timeouts) so silence never causes Whisper hallucinations.
+ * - Declares `audioInputMode = "raw-pcm"` so `AudioAsrPipeline` forwards gapless
+ *   PCM16 audio and avoids double-VAD degradation.
+ * - Gates silence with `VadSegmenter` (with onset pre-roll and intra-speech
+ *   consonant preservation) so silence never causes Whisper hallucinations.
+ * - Sends the full finalized utterance on segment end (never just the tail
+ *   window) and cumulative speech on partials when `emitPartials` is enabled.
  * - Uses a bounded `DropOldestBuffer` so producers never block on slow inference.
  * - Builds a bounded domain + glossary `initialPrompt` and defaults to multilingual
  *   `"auto"` (never hardcoding Spanish).
- * - Synthesizes one stable `segment_id` across partial windows and finalization.
  */
 export class LocalWhisperAsrProvider implements AsrProvider {
+  readonly audioInputMode = "raw-pcm" as const;
+
   private readonly transcriber: WhisperWindowTranscriber;
   private readonly segmenter: VadSegmenter;
   private readonly queue: DropOldestBuffer<PendingWindowJob>;
   private readonly segmentIdPrefix: string;
+  private readonly emitPartials: boolean;
+  private readonly idleFlushMs: number | undefined;
   private readonly transcriptListeners = new Set<TranscriptListener>();
   private readonly statusListeners = new Set<AsrStatusListener>();
 
   private listening = false;
   private draining = false;
   private drainPromise: Promise<void> | undefined;
+  private idleFlushTimer: ReturnType<typeof setTimeout> | undefined;
   private segmentCounter = 0;
   private currentSegmentId: string | undefined;
   private domainContext = "";
@@ -96,6 +112,12 @@ export class LocalWhisperAsrProvider implements AsrProvider {
   private languageHint: AsrLanguageHint = DEFAULT_ASR_LANGUAGE_HINT;
 
   constructor(options: LocalWhisperAsrProviderOptions) {
+    if (
+      options.idleFlushMs !== undefined &&
+      (!Number.isFinite(options.idleFlushMs) || options.idleFlushMs <= 0)
+    ) {
+      throw new RangeError("idleFlushMs must be a positive finite number");
+    }
     this.transcriber = options.transcriber;
     this.segmenter = new VadSegmenter({
       frameMs: 20,
@@ -103,10 +125,14 @@ export class LocalWhisperAsrProvider implements AsrProvider {
       overlapMs: 160,
       silenceTimeoutMs: 240,
       maxSegmentMs: 4_000,
+      preRollFrames: 2,
+      preserveIntraSpeechSilence: true,
       ...options.vad
     });
     this.queue = new DropOldestBuffer<PendingWindowJob>(options.queueCapacity ?? 8);
     this.segmentIdPrefix = options.segmentIdPrefix ?? "whisper";
+    this.emitPartials = options.emitPartials ?? true;
+    this.idleFlushMs = options.idleFlushMs;
   }
 
   get droppedWindows(): number {
@@ -127,6 +153,7 @@ export class LocalWhisperAsrProvider implements AsrProvider {
     this.domainContext = options.domainContext;
     this.glossaryBias = [...options.glossaryBias];
     this.languageHint = languageHint;
+    this.clearIdleFlushTimer();
     this.segmenter.reset();
     this.queue.reset();
     this.currentSegmentId = undefined;
@@ -136,6 +163,7 @@ export class LocalWhisperAsrProvider implements AsrProvider {
 
   async stop(): Promise<void> {
     this.listening = false;
+    this.clearIdleFlushTimer();
     this.segmenter.reset();
     this.queue.clear();
     this.currentSegmentId = undefined;
@@ -153,16 +181,18 @@ export class LocalWhisperAsrProvider implements AsrProvider {
       return;
     }
     const output = this.segmenter.pushSamples(chunk);
-    this.enqueueVadOutput(output.windows.map((window) => window.samples), output.segments.length > 0);
+    this.handleVadOutput(output);
+    this.syncIdleFlushTimer();
   }
 
   /** Flushes any buffered speech tail and awaits pending window transcriptions. */
   async flush(): Promise<void> {
+    this.clearIdleFlushTimer();
     if (!this.listening) {
       return;
     }
     const output = this.segmenter.flush();
-    this.enqueueVadOutput(output.windows.map((window) => window.samples), output.segments.length > 0);
+    this.handleVadOutput(output);
     if (this.drainPromise !== undefined) {
       await this.drainPromise;
     }
@@ -191,35 +221,63 @@ export class LocalWhisperAsrProvider implements AsrProvider {
     };
   }
 
-  private enqueueVadOutput(windows: readonly Int16Array[], segmentFinalized: boolean): void {
-    if (windows.length === 0 && !segmentFinalized) {
-      return;
-    }
+  private ensureSegmentId(): string {
     if (this.currentSegmentId === undefined) {
       this.segmentCounter += 1;
       this.currentSegmentId = `${this.segmentIdPrefix}_${String(this.segmentCounter).padStart(3, "0")}`;
     }
-    const segmentId = this.currentSegmentId;
+    return this.currentSegmentId;
+  }
 
-    for (let index = 0; index < windows.length; index += 1) {
-      const samples = windows[index];
-      if (samples === undefined) {
-        continue;
+  private handleVadOutput(output: VadOutput): void {
+    if (output.segments.length > 0) {
+      for (const segment of output.segments) {
+        const segmentId = this.ensureSegmentId();
+        this.queue.push({
+          segmentId,
+          samples: segment.samples,
+          isSegmentFinal: true
+        });
+        this.currentSegmentId = undefined;
       }
-      const isLast = index === windows.length - 1;
-      this.queue.push({
-        segmentId,
-        samples,
-        isSegmentFinal: segmentFinalized && isLast
-      });
+    } else if (output.windows.length > 0) {
+      const segmentId = this.ensureSegmentId();
+      if (this.emitPartials) {
+        const active = this.segmenter.getActiveSegmentSamples();
+        for (const window of output.windows) {
+          const end = Math.min(active.length, window.endSample);
+          const samples = end > 0 ? active.slice(0, end) : window.samples;
+          this.queue.push({
+            segmentId,
+            samples,
+            isSegmentFinal: false
+          });
+        }
+      }
     }
 
-    if (segmentFinalized) {
-      this.currentSegmentId = undefined;
-    }
-
-    if (!this.draining) {
+    if (this.queue.size > 0 && !this.draining) {
       this.drainPromise = this.drainQueue();
+    }
+  }
+
+  private syncIdleFlushTimer(): void {
+    this.clearIdleFlushTimer();
+    if (this.idleFlushMs === undefined || !this.listening || !this.segmenter.isInSpeech) {
+      return;
+    }
+    this.idleFlushTimer = setTimeout(() => {
+      this.idleFlushTimer = undefined;
+      if (this.listening && this.segmenter.isInSpeech) {
+        void this.flush();
+      }
+    }, this.idleFlushMs);
+  }
+
+  private clearIdleFlushTimer(): void {
+    if (this.idleFlushTimer !== undefined) {
+      clearTimeout(this.idleFlushTimer);
+      this.idleFlushTimer = undefined;
     }
   }
 

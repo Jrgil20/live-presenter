@@ -32,10 +32,14 @@ export interface AsrBiasUpdate {
   readonly glossaryBias?: readonly string[];
 }
 
+export type AsrAudioInputMode = "raw-pcm" | "vad-windows";
+
 export interface AsrProvider {
+  readonly audioInputMode?: AsrAudioInputMode;
   start(options: AsrStartOptions): Promise<void>;
   stop(): Promise<void>;
   pushAudioChunk(chunk: Int16Array): void;
+  flush?(): Promise<void> | void;
   onTranscript(listener: TranscriptListener): () => void;
   onStatus(listener: AsrStatusListener): () => void;
   updateBias?(update: AsrBiasUpdate): void;

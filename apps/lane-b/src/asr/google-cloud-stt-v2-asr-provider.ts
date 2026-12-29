@@ -128,6 +128,8 @@ function extractResults(response: unknown): ParsedGoogleResult[] {
  * server-side proxy) instead of adding native dependencies to Lane B.
  */
 export class GoogleCloudSttV2AsrProvider implements AsrProvider {
+  readonly audioInputMode = "raw-pcm" as const;
+
   private readonly projectId: string;
   private readonly region: string;
   private readonly model: string;

@@ -53,15 +53,30 @@ are allowed by default; other origins are rejected with HTTP 403.
 ## Environment
 
 Copy root `.env.example` to `.env` (never commit secrets) or export the
-variables in the shell. `ASR_PROVIDER` selects `simulated` (default),
-`assemblyai` or `deepgram`; `GoogleCloudSttV2AsrProvider` is available behind
-its injectable stream transport and is not wired into the default server
-startup yet. `ROUTER_PROVIDER` selects the semantic router adapter:
-`anthropic`, `openai-compatible`/`openai`, or explicit `gemini`/`google`
-(requiring `GEMINI_API_KEY` or `GOOGLE_API_KEY`, with optional `ROUTER_MODEL`
-defaulting to `gemini-4-hydrogen` and `ROUTER_BASE_URL` defaulting to
-`https://generativelanguage.googleapis.com/v1beta/openai`). Keys are read
-server-side only. See
+variables in the shell. `ASR_PROVIDER` selects:
+
+- `simulated` (default, empty on server) or `scripted` (built-in demo utterances over `/ws/session`)
+- `assemblyai` (`ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_MODEL`) or `deepgram` (`DEEPGRAM_API_KEY`, `DEEPGRAM_MODEL`)
+- `whisper` / `local-whisper` / `http-whisper` (`LocalWhisperAsrProvider` + `HttpWhisperWindowTranscriber`, configured via `WHISPER_WORKER_URL`, optional `WHISPER_API_KEY` / `RUNPOD_API_KEY`, `WHISPER_EMIT_PARTIALS`, `WHISPER_IDLE_FLUSH_MS`)
+- `openai-whisper` / `runpod-whisper` (`LocalWhisperAsrProvider` + `OpenAiWhisperTranscriber` multipart WAV `/audio/transcriptions`, configured via `WHISPER_BASE_URL`, `WHISPER_MODEL`, optional `WHISPER_API_KEY` / `RUNPOD_API_KEY` / `OPENAI_API_KEY`)
+
+Streaming cloud providers and `LocalWhisperAsrProvider` declare
+`audioInputMode = "raw-pcm"`, so `AudioAsrPipeline` uses VAD only for
+`LISTENING` events (`R-AU-06`) and forwards sequential, gapless PCM16 audio
+without double-VAD or overlap duplication. Set `QA_ASR_ENABLED=1` to also start
+an isolated `mic_qa` ASR provider on `/ws/session?role=mic_qa`.
+
+`GoogleCloudSttV2AsrProvider` is available behind its injectable stream
+transport and is not wired into the default server startup yet.
+
+`ROUTER_PROVIDER` selects the semantic router adapter:
+`anthropic`, `openai-compatible`/`openai`, `runpod`/`vllm` (requiring
+`ROUTER_BASE_URL`, with optional `ROUTER_API_KEY` / `RUNPOD_API_KEY` and
+`ROUTER_JSON_MODE=false` for models that reject `response_format`), or explicit
+`gemini`/`google` (requiring `GEMINI_API_KEY` or `GOOGLE_API_KEY`, with
+optional `ROUTER_MODEL` defaulting to `gemini-4-hydrogen` and `ROUTER_BASE_URL`
+defaulting to `https://generativelanguage.googleapis.com/v1beta/openai`). Keys
+are read server-side only. See
 [`docs/11-audio-provider-evaluation.md`](../../docs/11-audio-provider-evaluation.md)
 for the provider evaluation protocol and replay commands; no measured latency,
 WER or benchmark numbers are claimed in this package.

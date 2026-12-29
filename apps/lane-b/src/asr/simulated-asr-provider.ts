@@ -166,6 +166,8 @@ function buildUtteranceFrames(
  * segment_id (D-02, R-UI-07).
  */
 export class SimulatedAsrProvider implements AsrProvider {
+  readonly audioInputMode = "vad-windows" as const;
+
   private readonly utterances: readonly SimulatedUtterance[];
   private readonly chunksPerEmission: number;
   private readonly segmentIdPrefix: string;

@@ -17,10 +17,11 @@ import {
   type Manifest,
   type ManualOverrideEvent,
   type StateTransitionEvent,
+  type TranscriptUpdateEvent,
   type WsEvent
 } from "@live-presenter/contracts";
 import { UtteranceArbitrator } from "../router/arbitrator.js";
-import { QaRouter } from "../router/qa-router.js";
+import { QaRouter, type QaRouteResult, type QaSemanticMatcher } from "../router/qa-router.js";
 import { RouterEngine, type RouterCandidate } from "../router/router-engine.js";
 import type { RouterProvider } from "../router/router-provider.js";
 import { TransitionTrace } from "../trace/transition-trace.js";
@@ -37,6 +38,7 @@ import {
 } from "./ws-protocol.js";
 
 const DEFAULT_MAX_BINARY_AUDIO_BYTES = 256 * 1024;
+const MAX_FINALIZED_PRESENTER_SENTENCES = 8;
 const LOCALHOST_ORIGIN_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
 export interface LaneBWsServerOptions {
@@ -48,6 +50,10 @@ export interface LaneBWsServerOptions {
   /** Optional factory creating a dedicated server-authenticated ASR provider for `/ws/asr-proxy`. */
   readonly createProxyAsrProvider?: (role: AudioRole) => AsrProvider;
   readonly semanticProvider?: RouterProvider;
+  /** Optional semantic matcher used by isolated `mic_qa` routing (`R-CI-04`). */
+  readonly qaSemanticMatcher?: QaSemanticMatcher;
+  /** Optional observer for isolated `mic_qa` route outcomes (wire broadcast remains deferred per D-08). */
+  readonly onQaRouteResult?: (result: QaRouteResult, frame: TranscriptUpdateEvent) => void;
   readonly languageHint?: AsrLanguageHint;
   readonly host?: string;
   readonly port?: number;
@@ -241,6 +247,10 @@ export async function createLaneBWsServer(
   });
 
   const sessionClients = new Set<ServerWsClient>();
+  const activeAudioClientsByRole: Record<AudioRole, Set<ServerWsClient>> = {
+    mic_presenter: new Set<ServerWsClient>(),
+    mic_qa: new Set<ServerWsClient>()
+  };
   const proxyCleanups = new Set<() => Promise<void>>();
   const finalizedPresenterSentences: string[] = [];
 
@@ -291,6 +301,9 @@ export async function createLaneBWsServer(
       frame.text.trim().length > 0
     ) {
       finalizedPresenterSentences.push(frame.text);
+      if (finalizedPresenterSentences.length > MAX_FINALIZED_PRESENTER_SENTENCES) {
+        finalizedPresenterSentences.shift();
+      }
       const snapshot = [...finalizedPresenterSentences];
       void arbitrator
         .evaluateSemanticUtterance(frame.segment_id, options.semanticProvider, snapshot, {
@@ -305,8 +318,35 @@ export async function createLaneBWsServer(
   });
 
   const unbindQaTranscript = options.qaAsrProvider?.onTranscript((frame) => {
-    broadcast(frame);
-    qaRouter.evaluateTranscript(frame, { role: "mic_qa" });
+    const det = qaRouter.evaluateTranscript(frame, { role: "mic_qa" });
+    const enrichedFrame: TranscriptUpdateEvent =
+      det.kind === "PRELOAD_QA" && det.candidate.matched_pattern !== undefined
+        ? { ...frame, active_phrases: [det.candidate.matched_pattern] }
+        : frame;
+    broadcast(enrichedFrame);
+
+    if (
+      frame.is_final &&
+      det.kind === "OFF_INVENTORY" &&
+      options.qaSemanticMatcher !== undefined &&
+      frame.text.trim().length > 0
+    ) {
+      void qaRouter
+        .evaluateQuestionAsync(frame.text, {
+          role: "mic_qa",
+          segmentId: frame.segment_id,
+          isFinal: true,
+          semanticMatcher: options.qaSemanticMatcher
+        })
+        .then((resolved) => {
+          options.onQaRouteResult?.(resolved, enrichedFrame);
+        })
+        .catch(() => {
+          options.onQaRouteResult?.(det, enrichedFrame);
+        });
+      return;
+    }
+    options.onQaRouteResult?.(det, enrichedFrame);
   });
 
   const handleInboundSessionJson = (rawText: string): void => {
@@ -381,6 +421,7 @@ export async function createLaneBWsServer(
 
     if (url.pathname === "/ws/session") {
       let clientRef: ServerWsClient | undefined;
+      let sentBinaryAudio = false;
       clientRef = acceptWebSocketUpgrade(
         req,
         socket,
@@ -389,6 +430,10 @@ export async function createLaneBWsServer(
           const samples = bytesToInt16Le(binary);
           if (samples.length === 0) {
             return;
+          }
+          if (!sentBinaryAudio && clientRef !== undefined) {
+            sentBinaryAudio = true;
+            activeAudioClientsByRole[role].add(clientRef);
           }
           if (role === "mic_qa") {
             if (qaPipeline !== undefined) {
@@ -403,6 +448,20 @@ export async function createLaneBWsServer(
         () => {
           if (clientRef !== undefined) {
             sessionClients.delete(clientRef);
+            activeAudioClientsByRole[role].delete(clientRef);
+          }
+          if (sentBinaryAudio && activeAudioClientsByRole[role].size === 0) {
+            if (role === "mic_qa") {
+              if (qaPipeline !== undefined) {
+                qaPipeline.flush();
+                qaPipeline.drainToProvider();
+              }
+              void Promise.resolve(options.qaAsrProvider?.flush?.()).catch(() => undefined);
+            } else {
+              presenterPipeline.flush();
+              presenterPipeline.drainToProvider();
+              void Promise.resolve(options.presenterAsrProvider.flush?.()).catch(() => undefined);
+            }
           }
         }
       );

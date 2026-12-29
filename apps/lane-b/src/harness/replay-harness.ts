@@ -297,6 +297,9 @@ export async function runWavReplay(options: WavReplayOptions): Promise<ReplayRep
       frame.text.trim().length > 0
     ) {
       finalizedSentences.push(frame.text);
+      if (finalizedSentences.length > 8) {
+        finalizedSentences.shift();
+      }
       const sentenceSnapshot = [...finalizedSentences];
       const semanticProvider = options.semanticProvider;
       const semanticStartMs = clock.now();
@@ -338,6 +341,8 @@ export async function runWavReplay(options: WavReplayOptions): Promise<ReplayRep
         await clock.sleep(targetSleepMs);
       }
     }
+
+    await options.provider.flush?.();
 
     if (drainWaitMs > 0) {
       await clock.sleep(drainWaitMs);

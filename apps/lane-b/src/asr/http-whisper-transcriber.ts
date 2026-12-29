@@ -18,6 +18,8 @@ export type WhisperHttpFetchFn = (
 
 export interface HttpWhisperWindowTranscriberOptions {
   readonly endpointUrl?: string;
+  readonly apiKey?: string;
+  readonly timeoutMs?: number;
   readonly fetchFn?: WhisperHttpFetchFn;
   readonly headers?: Readonly<Record<string, string>>;
 }
@@ -50,15 +52,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function hasAuthorizationHeader(headers: Readonly<Record<string, string>>): boolean {
+  return Object.keys(headers).some((key) => key.toLowerCase() === "authorization");
+}
+
 /**
- * HTTP client for an external local Whisper / `faster-whisper` worker behind
- * `WhisperWindowTranscriber` (`D-06`). Sends one JSON `POST` per speech window
- * with PCM16 little-endian bytes as base64 plus `sampleRate`, `initialPrompt`,
- * `languageHint` and `isSegmentFinal`. Keeps Lane B free of native Python/GPU
- * dependencies; the worker URL and `fetchFn` are injectable for tests.
+ * HTTP client for an external local or remote Whisper / `faster-whisper` worker
+ * behind `WhisperWindowTranscriber` (`D-06`). Sends one JSON `POST` per speech
+ * segment/window with PCM16 little-endian bytes as base64 (`pcm16Base64` and
+ * `pcm_b64` alias) plus `sampleRate`, `initialPrompt`, `languageHint` and
+ * `isSegmentFinal`. Keeps Lane B free of native Python/GPU dependencies.
  */
 export class HttpWhisperWindowTranscriber implements WhisperWindowTranscriber {
   private readonly endpointUrl: string;
+  private readonly apiKey: string | undefined;
+  private readonly timeoutMs: number | undefined;
   private readonly fetchFn: WhisperHttpFetchFn;
   private readonly headers: Readonly<Record<string, string>>;
 
@@ -67,26 +75,56 @@ export class HttpWhisperWindowTranscriber implements WhisperWindowTranscriber {
     if (endpointUrl.trim().length === 0) {
       throw new Error("HttpWhisperWindowTranscriber endpointUrl must not be empty");
     }
+    if (
+      options.timeoutMs !== undefined &&
+      (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0)
+    ) {
+      throw new RangeError("HttpWhisperWindowTranscriber timeoutMs must be a positive finite number");
+    }
+    const trimmedKey = options.apiKey?.trim();
     this.endpointUrl = endpointUrl;
+    this.apiKey = trimmedKey && trimmedKey.length > 0 ? trimmedKey : undefined;
+    this.timeoutMs = options.timeoutMs;
     this.fetchFn = options.fetchFn ?? (globalThis.fetch as unknown as WhisperHttpFetchFn);
     this.headers = options.headers ?? {};
   }
 
   async transcribeWindow(request: WhisperWindowRequest): Promise<WhisperWindowResponse> {
-    const response = await this.fetchFn(this.endpointUrl, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...this.headers
-      },
-      body: JSON.stringify({
-        pcm16Base64: bytesToBase64(pcm16ToBytes(request.samples)),
-        sampleRate: request.sampleRate,
-        initialPrompt: request.initialPrompt,
-        languageHint: request.languageHint,
-        isSegmentFinal: request.isSegmentFinal
-      })
-    });
+    const encodedPcm = bytesToBase64(pcm16ToBytes(request.samples));
+    const headers: Record<string, string> = {
+      "content-type": "application/json",
+      ...this.headers
+    };
+    if (this.apiKey !== undefined && !hasAuthorizationHeader(headers)) {
+      headers.authorization = `Bearer ${this.apiKey}`;
+    }
+
+    const controller = this.timeoutMs !== undefined ? new AbortController() : undefined;
+    const timer =
+      this.timeoutMs !== undefined && controller !== undefined
+        ? setTimeout(() => controller.abort(), this.timeoutMs)
+        : undefined;
+
+    let response;
+    try {
+      response = await this.fetchFn(this.endpointUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          pcm16Base64: encodedPcm,
+          pcm_b64: encodedPcm,
+          sampleRate: request.sampleRate,
+          initialPrompt: request.initialPrompt,
+          languageHint: request.languageHint,
+          isSegmentFinal: request.isSegmentFinal
+        }),
+        ...(controller === undefined ? {} : { signal: controller.signal })
+      });
+    } finally {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
+    }
 
     if (!response.ok) {
       throw new Error(`Whisper worker HTTP ${response.status}`);
