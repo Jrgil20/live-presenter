@@ -55,3 +55,10 @@ Raw evidence: [`whisper-smoke-evidence.json`](2026-12-21-engine-e2e/whisper-smok
 4. **Semantic lane not exercised in A1/A2.** Only the lexical lane ran; paraphrases remain `HOLD` without a `RouterProvider`. Tiny also misheard «Hoy no vamos a entrar en métricas de costos.» as «Hoy nos vamos…» on the full-WAV direct check (model-size/language risk to re-check in Phase B).
 
 5. **Default server simulated provider.** `run-lane-b-server.ts` starts `SimulatedAsrProvider([])` (zero utterances), so engine suggestions cannot be demoed against that default; A1 requires the scripted harness or another ASR provider.
+
+### Resolution note (2026-12-29)
+
+- **Finding 1 (raw-PCM forwarding & consonant preservation):** `AsrProvider` now exposes `audioInputMode?: "raw-pcm" | "vad-windows"` and `flush?()`. `AssemblyAiAsrProvider`, `DeepgramAsrProvider`, `GoogleCloudSttV2AsrProvider` and `LocalWhisperAsrProvider` declare `"raw-pcm"`, so `AudioAsrPipeline` uses VAD only for `LISTENING` pulses (`R-AU-06`) and forwards sequential, gapless PCM16 without overlap duplication. `VadSegmenter` adds opt-in `preRollFrames` and `preserveIntraSpeechSilence` so onset and intra-word consonants are preserved while trailing silence is trimmed.
+- **Finding 2 (double VAD & full-utterance Whisper):** `LocalWhisperAsrProvider` now receives raw PCM on `/ws/session` (no double VAD), sends the full finalized utterance (`segment.samples`) on segment end including exact window boundaries, supports `emitPartials: false` and `idleFlushMs`, and is wired directly into [`tools/engine-e2e/server.ts`](../tools/engine-e2e/server.ts).
+- **Finding 5 (default simulated server):** `createAsrProviderFromEnv` adds `ASR_PROVIDER=scripted` for out-of-the-box demo utterances on `pnpm --filter @live-presenter/lane-b proxy`, alongside `whisper`, `openai-whisper`, and `runpod-whisper`.
+- Regression coverage: [`apps/lane-b/test/runpod-and-raw-audio.test.ts`](../test/runpod-and-raw-audio.test.ts). Live RunPod/cloud model runs remain pending.
