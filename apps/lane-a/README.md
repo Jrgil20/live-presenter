@@ -11,7 +11,7 @@ pnpm --filter @live-presenter/lane-a dev
 
 1. Open `http://localhost:5173/hud/` on the laptop, review the content and approve it.
 2. Open `http://localhost:5173/stage/` in a second window of the same browser and move it to the projector. It shows a dark waiting screen until the HUD is approved and running.
-3. Click back on the HUD. It is the window that listens to the keyboard.
+3. Click back on the HUD. It is the window that listens to the keyboard, and it says so when another window has it.
 
 | Key | Action |
 | --- | --- |
@@ -23,10 +23,14 @@ pnpm --filter @live-presenter/lane-a dev
 | `Z`, `Backspace` | Undo |
 | `P` | Pin |
 
+Keep one HUD open. If you open another, the newest one drives the stage and both say so. "Usar este panel" takes it back.
+
+"Revisar contenido" shows what was approved, read-only. "Abrir escenario" opens the stage in another tab.
+
 "Plantillas" in the HUD changes the look of the stage. The choice is remembered in that browser.
 
 The "Ensayo" buttons play simulated voice events. To use a real Lane B, set `VITE_LANE_B_URL` to its WebSocket address.
 
-Tests need Node 22.22, 24.15 or newer (`jsdom`).
+Tests need Node `^22.22.2 || ^24.15.0 || >=26.0.0`, the range `jsdom` supports. The root `package.json` declares it in `engines`.
 
 Shared contract `0.3.0` types and `createWhitelist` come from `@live-presenter/contracts` (`packages/contracts/`).
