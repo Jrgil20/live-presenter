@@ -7,7 +7,7 @@
 ## Current verified state
 
 - Both lane slices remain implemented on `main`; contract `0.3.0` stays frozen/additive (`R-SC-02`, `R-SC-04`).
-- Verification baseline: `python3 scripts/check_contracts.py`, `pnpm -r typecheck`, `pnpm -r test` (contracts 2 + Lane A 372 + Lane B 99 = 473 tests), `pnpm --filter @live-presenter/lane-a build` (non-blocking chunk-size warning only), and `pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/2026-12-16-i1-automated-verification.json` (4/4 checks).
+- Verification baseline: `python3 scripts/check_contracts.py`, `pnpm -r typecheck`, `pnpm -r test` (contracts 2 + Lane A 372 + Lane B 121 = 495 tests), `pnpm --filter @live-presenter/lane-a build` (non-blocking chunk-size warning only), and `pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/2026-12-16-i1-automated-verification.json` (4/4 checks).
 - Working contract **`0.3.0`** (`ADR-0008` / `D-08`): optional zero-based `candidate_step_index` in `ANTICIPATING` for private remote `REVEAL_STEP` proposals; node-only jump shape from `0.2.0` unchanged; remote `mic_qa` card proposals deferred to a separate proposal.
 - Shared types and whitelist live in `@live-presenter/contracts` (`packages/contracts/`).
 - Automated I1 loopback evidence (`apps/lane-b/evidence/2026-12-16-i1-automated-verification.json`) covers HUD state sync, `/trace` order, `HOLD` abstention, immediate undo and 8–10 s blacklist (contract `0.3.0`). Browser/display rehearsal and human I3 pilot sign-off remain pending.
