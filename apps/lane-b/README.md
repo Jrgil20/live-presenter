@@ -41,7 +41,8 @@ Root contract validation remains `python3 scripts/check_contracts.py`.
 
 `pnpm --filter @live-presenter/lane-b proxy` listens on `127.0.0.1:8787` by
 default (`LANE_B_HOST` / `LANE_B_PORT` override it). Localhost `Origin` headers
-are allowed by default; other origins are rejected with HTTP 403.
+are allowed by default; other origins are rejected with HTTP 403. Malformed
+request URLs, including WebSocket upgrades, get HTTP 400.
 
 | Endpoint | Protocol | Purpose |
 | --- | --- | --- |

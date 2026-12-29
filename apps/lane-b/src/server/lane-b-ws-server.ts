@@ -126,7 +126,21 @@ function isOriginAllowed(
   return LOCALHOST_ORIGIN_PATTERN.test(originHeader);
 }
 
+/**
+ * Parses a request target, or returns `undefined` when it is malformed (`GET //`).
+ * The base is fixed because only the path and query are used, never the host.
+ */
+function parseRequestUrl(target: string | undefined): URL | undefined {
+  try {
+    return new URL(target ?? "/", "http://localhost");
+  } catch {
+    return undefined;
+  }
+}
+
 function writeHttpRejection(socket: Duplex, statusCode: number, text: string): void {
+  // Node hands upgrade sockets over without an error listener; a peer reset must not throw.
+  socket.on("error", () => undefined);
   socket.write(
     `HTTP/1.1 ${statusCode} ${text}\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: ${text.length}\r\n\r\n${text}`
   );
@@ -443,7 +457,12 @@ export async function createLaneBWsServer(
       res.end(JSON.stringify({ error: "Forbidden origin" }));
       return;
     }
-    const url = new URL(req.url ?? "/", `http://${host}`);
+    const url = parseRequestUrl(req.url);
+    if (url === undefined) {
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "Malformed request URL" }));
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/health") {
       const state = engine.getState();
       res.writeHead(200, { "content-type": "application/json" });
@@ -472,7 +491,11 @@ export async function createLaneBWsServer(
       return;
     }
 
-    const url = new URL(req.url ?? "/", `http://${host}`);
+    const url = parseRequestUrl(req.url);
+    if (url === undefined) {
+      writeHttpRejection(socket, 400, "Bad Request");
+      return;
+    }
     const roleParam = url.searchParams.get("role");
     const role: AudioRole = roleParam === "mic_qa" ? "mic_qa" : "mic_presenter";
 
