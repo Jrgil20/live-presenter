@@ -29,5 +29,6 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; font-family: var(--font); }
-body[data-window="stage"] { background: var(--stage-bg); color: var(--stage-ink); overflow: hidden; }
-body[data-window="hud"] { background: var(--hud-bg); color: var(--hud-ink); color-scheme: dark; font-family: var(--hud-font); }
+/* Dark, so the projector never flashes white before the stage paints over it. */
+body[data-window="stage"] { background: var(--hud-bg); color: var(--stage-ink); overflow: hidden; }
+body:is([data-window="hud"], [data-window="home"]) { background: var(--hud-bg); color: var(--hud-ink); color-scheme: dark; font-family: var(--hud-font); }
