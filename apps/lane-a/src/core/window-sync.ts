@@ -1,5 +1,5 @@
 import type { Whitelist } from "@live-presenter/contracts";
-import type { ConfirmedView, StageMessage } from "../types";
+import type { ConfirmedView, StageMessage, ViewSnapshot } from "../types";
 
 const CHANNEL = "live-presenter:stage";
 const templateKey = (presentationId: string) => `live-presenter:template:${presentationId}`;
@@ -15,24 +15,33 @@ export interface HudChannel {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
-/** Untrusted input: rebuilds the view field by field and checks every target against the manifest. */
-function parseView(raw: unknown, whitelist: Whitelist): ConfirmedView | null {
+function parseSnapshot(raw: unknown, whitelist: Whitelist): ViewSnapshot | null {
   if (!isRecord(raw)) return null;
-  const { stateVersion, nodeId, stepIndex, qaId, pinned, undoNodeId } = raw;
-  if (typeof stateVersion !== "number" || !Number.isFinite(stateVersion)) return null;
+  const { nodeId, stepIndex, qaId } = raw;
   if (typeof nodeId !== "string" || typeof stepIndex !== "number" || !whitelist.hasStep(nodeId, stepIndex)) return null;
   if (qaId !== null && (typeof qaId !== "string" || !whitelist.hasQaCard(qaId))) return null;
-  if (undoNodeId !== null && (typeof undoNodeId !== "string" || !whitelist.hasNode(undoNodeId))) return null;
-  if (typeof pinned !== "boolean") return null;
-  return { stateVersion, nodeId, stepIndex, qaId, pinned, undoNodeId };
+  return { nodeId, stepIndex, qaId };
 }
 
-/** Answers `request_view` with the last template and view. */
-export function openHudChannel(): HudChannel {
+/** Untrusted input: rebuilds the view field by field and checks every target against the manifest. */
+function parseView(raw: unknown, whitelist: Whitelist): ConfirmedView | null {
+  const snapshot = parseSnapshot(raw, whitelist);
+  if (!snapshot || !isRecord(raw)) return null;
+  const { stateVersion, pinned, undoNodeId } = raw;
+  if (typeof stateVersion !== "number" || !Number.isFinite(stateVersion)) return null;
+  if (undoNodeId !== null && (typeof undoNodeId !== "string" || !whitelist.hasNode(undoNodeId))) return null;
+  if (typeof pinned !== "boolean") return null;
+  return { ...snapshot, stateVersion, pinned, undoNodeId };
+}
+
+/** Answers `request_view` with the last template and view. Sends nothing while another HUD drives the stage. */
+export function openHudChannel(drivesStage: () => boolean = () => true): HudChannel {
   const channel = new BroadcastChannel(CHANNEL);
   let last: ConfirmedView | null = null;
   let templateId: string | null = null;
-  const send = (message: StageMessage) => channel.postMessage(message);
+  const send = (message: StageMessage) => {
+    if (drivesStage()) channel.postMessage(message);
+  };
 
   channel.onmessage = (e: MessageEvent<unknown>) => {
     if (!isRecord(e.data) || e.data.kind !== "request_view") return;
@@ -81,10 +90,10 @@ export function openStageChannel(
   return () => channel.close();
 }
 
-/** sessionStorage, so a HUD reload keeps the confirmed view. Never throws. */
-export function saveView(presentationId: string, view: ConfirmedView): void {
+/** sessionStorage, so a HUD reload keeps the confirmed view and its undo history. One entry, so they always match. Never throws. */
+export function saveView(presentationId: string, view: ConfirmedView, history: ViewSnapshot[] = []): void {
   try {
-    sessionStorage.setItem(storageKey(presentationId), JSON.stringify(view));
+    sessionStorage.setItem(storageKey(presentationId), JSON.stringify({ ...view, history }));
   } catch {
     // Storage is a convenience; the live view does not depend on it.
   }
@@ -96,6 +105,23 @@ export function loadView(presentationId: string, whitelist: Whitelist): Confirme
     return text === null ? null : parseView(JSON.parse(text), whitelist);
   } catch {
     return null;
+  }
+}
+
+/** All or nothing: undo promises the exact previous view, so a gap would be worse than an empty history. */
+export function loadHistory(presentationId: string, whitelist: Whitelist): ViewSnapshot[] {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(storageKey(presentationId)) ?? "null");
+    if (!isRecord(saved) || !Array.isArray(saved.history)) return [];
+    const history: ViewSnapshot[] = [];
+    for (const raw of saved.history as unknown[]) {
+      const snapshot = parseSnapshot(raw, whitelist);
+      if (!snapshot) return [];
+      history.push(snapshot);
+    }
+    return history;
+  } catch {
+    return [];
   }
 }
 

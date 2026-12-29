@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import raw from "../../../../examples/manifest.example.json";
@@ -20,7 +21,7 @@ const session = (v: Partial<ConfirmedView> = {}, history: Session["history"] = [
   view: view(v), history, blacklist: null, cooldownUntil: 0, trace: []
 });
 const actions = (): HudActions => ({
-  intent: vi.fn(), acceptProposal: vi.fn(), cancelProposal: vi.fn(), setMode: vi.fn(), simulate: vi.fn(), setTemplate: vi.fn()
+  intent: vi.fn(), acceptProposal: vi.fn(), cancelProposal: vi.fn(), setMode: vi.fn(), simulate: vi.fn(), setTemplate: vi.fn(), takeControl: vi.fn()
 });
 const proposal = (over: Partial<Proposal> = {}): Proposal => ({
   id: "p1", intent: { type: "goto", nodeId: "node_metrics" }, confidence: 0.82, stateVersion: 1, countdownEndsAt: null, ...over
@@ -36,6 +37,9 @@ function setup(over: Partial<HudProps> = {}) {
   return a;
 }
 const btn = (name: RegExp | string) => screen.getByRole("button", { name });
+
+/** `aria-disabled`, so the button keeps keyboard focus. */
+const isDisabled = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true" && !(el as HTMLButtonElement).disabled;
 
 afterEach(cleanup);
 
@@ -69,10 +73,10 @@ describe("Now", () => {
     expect(a.intent).toHaveBeenCalledWith({ type: "reveal", nodeId: "node_arch", stepIndex: 1 });
     cleanup();
     setup({ session: session({ stepIndex: arch.steps.length - 1 }) });
-    expect((btn(/Siguiente/) as HTMLButtonElement).disabled).toBe(true);
+    expect(isDisabled(btn(/Siguiente/))).toBe(true);
     cleanup();
     setup({ session: session({ qaId: "qa_latency" }) });
-    expect((btn(/Siguiente/) as HTMLButtonElement).disabled).toBe(true);
+    expect(isDisabled(btn(/Siguiente/))).toBe(true);
   });
 
   it("shows the open card and closes it with dismiss_qa", () => {
@@ -132,7 +136,7 @@ describe("Proposal", () => {
 describe("Undo and pin", () => {
   it("disables Deshacer on empty history, enables it with history", () => {
     setup();
-    expect((btn(/Deshacer/) as HTMLButtonElement).disabled).toBe(true);
+    expect(isDisabled(btn(/Deshacer/))).toBe(true);
     cleanup();
     const a = setup({ session: session({}, [{ nodeId: "node_intro", stepIndex: 0, qaId: null }]) });
     fireEvent.click(btn(/Deshacer/));
@@ -176,10 +180,10 @@ describe("Map", () => {
 
   it("disables the active node only when no card is open", () => {
     setup();
-    expect((btn(/Arquitectura en dos tiempos/) as HTMLButtonElement).disabled).toBe(true);
+    expect(isDisabled(btn(/Arquitectura en dos tiempos/))).toBe(true);
     cleanup();
     setup({ session: session({ qaId: "qa_latency" }) });
-    expect((btn(/Arquitectura en dos tiempos/) as HTMLButtonElement).disabled).toBe(false);
+    expect(isDisabled(btn(/Arquitectura en dos tiempos/))).toBe(false);
   });
 });
 
@@ -248,7 +252,7 @@ describe("Status", () => {
 
     it("stays quiet when no voice was ever connected", () => {
       const { rerender } = render(<Hud {...props} link="offline" />);
-      rerender(<Hud {...props} link="offline" notice="Ya está en pantalla." />);
+      rerender(<Hud {...props} link="offline" notice={{ id: 1, text: "Ya está en pantalla." }} />);
       expect(alertText()).toBeUndefined();
       expect(screen.getByText("Sin conexión de voz. El teclado funciona.")).toBeTruthy();
     });
@@ -304,7 +308,7 @@ describe("Status", () => {
     const region = screen.getByRole("status");
     expect(region.textContent).toBe("");
     cleanup();
-    setup({ notice: "No se puede revelar con una tarjeta abierta" });
+    setup({ notice: { id: 1, text: "No se puede revelar con una tarjeta abierta" } });
     expect(screen.getByRole("status").textContent).toContain("tarjeta abierta");
   });
 });
@@ -367,5 +371,132 @@ describe("Focus after click", () => {
     b.focus();
     fireEvent.click(b, { detail: 0 });
     expect(document.activeElement).toBe(b);
+  });
+});
+
+describe("Focus when controls run out", () => {
+  const props = {
+    manifest, mode: "copilot" as const, segments: [], listening: false, link: "online" as const,
+    proposal: null, notice: null, templateId: null, scenarios: []
+  };
+  const history = [{ nodeId: "node_intro", stepIndex: 0, qaId: null }];
+
+  it("keeps focus on Deshacer and Siguiente when they become disabled, and they do nothing", () => {
+    const a = actions();
+    const { rerender } = render(<Hud {...props} actions={a} session={session({}, history)} />);
+    btn(/Deshacer/).focus();
+    rerender(<Hud {...props} actions={a} session={session({ stepIndex: arch.steps.length - 1 })} />);
+    expect(isDisabled(btn(/Deshacer/))).toBe(true);
+    expect(document.activeElement).toBe(btn(/Deshacer/));
+    fireEvent.click(btn(/Deshacer/), { detail: 0 });
+    fireEvent.click(btn(/Siguiente/), { detail: 0 });
+    fireEvent.click(btn(/Arquitectura en dos tiempos/), { detail: 0 });
+    expect(a.intent).not.toHaveBeenCalled();
+  });
+
+  it("does not reveal a pending step while a card is open", () => {
+    const a = setup({ session: session({ qaId: "qa_latency" }) });
+    fireEvent.click(within(screen.getByRole("list", { name: "Pasos" })).getAllByRole("button")[0]!);
+    expect(a.intent).not.toHaveBeenCalled();
+  });
+
+  it("moves focus to the section when the focused control is removed", () => {
+    const a = actions();
+    const { rerender } = render(<Hud {...props} actions={a} session={session()} />);
+    within(screen.getByRole("list", { name: "Pasos" })).getAllByRole("button")[0]!.focus();
+    rerender(<Hud {...props} actions={a} session={session({ stepIndex: 1 })} />);
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: /^Ahora/ }));
+
+    rerender(<Hud {...props} actions={a} session={session({ stepIndex: 1 })} proposal={proposal()} />);
+    btn(/Confirmar/).focus();
+    rerender(<Hud {...props} actions={a} session={session({ stepIndex: 1 })} />);
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Sugerencia" }));
+  });
+
+  it("does not take focus after a pointer click", () => {
+    const a = actions();
+    const { rerender } = render(<Hud {...props} actions={a} session={session()} proposal={proposal()} />);
+    btn(/Confirmar/).focus();
+    fireEvent.click(btn(/Confirmar/), { detail: 1 });
+    rerender(<Hud {...props} actions={a} session={session()} />);
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("Windows", () => {
+  it("links to the stage in another tab", () => {
+    setup();
+    const link = screen.getByRole("link", { name: /Abrir escenario/ });
+    expect(link.getAttribute("href")).toBe("/stage/");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.textContent).toContain("otra pestaña");
+  });
+
+  it("says when the keyboard goes to another window, until it comes back", () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    setup();
+    expect(screen.queryByText(/Teclado en otra ventana/)).toBeNull();
+    fireEvent.blur(window);
+    expect(screen.getByText(/Teclado en otra ventana/)).toBeTruthy();
+    fireEvent.focus(window);
+    expect(screen.queryByText(/Teclado en otra ventana/)).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it("warns about another HUD and offers the stage back only when this one lost it", () => {
+    setup();
+    expect(screen.queryByRole("alert")).toBeNull();
+    cleanup();
+    setup({ control: "shared" });
+    expect(screen.getByRole("alert").textContent).toContain("Hay otro panel abierto");
+    expect(screen.queryByRole("button", { name: "Usar este panel" })).toBeNull();
+    cleanup();
+    const a = setup({ control: "displaced" });
+    expect(screen.getByRole("alert").textContent).toContain("no llega al escenario");
+    fireEvent.click(btn("Usar este panel"));
+    expect(a.takeControl).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Notices, shortcuts and countdown", () => {
+  it("replaces the node of a repeated notice inside the same live region, so it is announced again", () => {
+    const props = {
+      manifest, session: session(), proposal: null, mode: "copilot" as const, segments: [], listening: false,
+      link: "online" as const, templateId: null, scenarios: [], actions: actions()
+    };
+    const { rerender } = render(<Hud {...props} notice={{ id: 1, text: "Ya está en pantalla." }} />);
+    const region = screen.getByRole("status");
+    const first = region.firstElementChild;
+    rerender(<Hud {...props} notice={{ id: 2, text: "Ya está en pantalla." }} />);
+    expect(screen.getByRole("status")).toBe(region);
+    expect(region.firstElementChild).not.toBe(first);
+    expect(region.textContent).toBe("Ya está en pantalla.");
+  });
+
+  it("describes the two-key card shortcut in words instead of aria-keyshortcuts", () => {
+    setup();
+    const group = screen.getByRole("group", { name: "Tarjetas" });
+    for (const b of within(group).getAllByRole("button")) expect(b.hasAttribute("aria-keyshortcuts")).toBe(false);
+    expect(document.getElementById(group.getAttribute("aria-describedby")!)?.textContent).toMatch(/pulsa Q y luego el número/);
+  });
+
+  it("keeps the countdown visible with reduced motion, in still blocks (R-RT-09)", () => {
+    const css = readFileSync("src/hud/hud.css", "utf8");
+    expect(css).not.toMatch(/\.countdown[^{]*\{[^}]*display: none/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.countdown-bar \{ animation-timing-function: steps\(4/);
+  });
+});
+
+describe("Content review", () => {
+  it("opens the approved content read-only and closes it", () => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.dispatchEvent(new Event("close")); };
+    const a = setup();
+    fireEvent.click(btn("Revisar contenido"));
+    const dialog = screen.getByRole("dialog", { name: "Contenido aprobado" });
+    expect(within(dialog).getAllByTestId("step-preview")).toHaveLength(10);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(a.intent).not.toHaveBeenCalled();
   });
 });

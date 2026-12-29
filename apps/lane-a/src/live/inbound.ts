@@ -72,12 +72,18 @@ export function parseFrame(data: unknown): WsEvent | null {
   }
 }
 
+/** Valid contract events that never change the view when they come from Lane B. */
+export type IgnoredEventType = Exclude<
+  WsEvent["type"],
+  "LISTENING" | "TRANSCRIPT_UPDATE" | "ANTICIPATING" | "UNDO_LAST_TRANSITION"
+>;
+
 export type InboundEffect =
   | { type: "pulse"; level: number }
   | { type: "transcript"; segment: TranscriptSegment }
   | { type: "propose"; intent: ProposableIntent; confidence: number }
   | { type: "undo" }
-  | { type: "ignored"; eventType: WsEvent["type"] };
+  | { type: "ignored"; eventType: IgnoredEventType };
 
 export function interpret(event: WsEvent): InboundEffect {
   switch (event.type) {
