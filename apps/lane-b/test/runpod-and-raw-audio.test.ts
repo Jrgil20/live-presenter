@@ -6,6 +6,7 @@ import {
   AssemblyAiAsrProvider,
   AudioAsrPipeline,
   DeepgramAsrProvider,
+  buildRouterProviderContext,
   HttpWhisperWindowTranscriber,
   LocalWhisperAsrProvider,
   OpenAiWhisperTranscriber,
@@ -444,19 +445,13 @@ test("createAsrProviderFromEnv and createCloudRouterProviderFromEnv support RunP
   );
   assert.ok(runpodRouter);
   const manifest = loadExampleManifest();
-  const decision = await runpodRouter.decide({
-    activeNodeId: "node_intro",
-    activeStepIndex: 0,
-    domainContext: manifest.meta.domain_context,
-    glossaryBias: manifest.meta.glossary_bias,
-    transcriptWindow: [{ sentence: "mostremos las cifras", weight: 1.0 }],
-    nodes: manifest.nodes.map((n) => ({
-      topic_id: n.topic_id,
-      title: n.title,
-      trigger_phrases: n.trigger_phrases,
-      steps: n.steps.map((s) => ({ step_id: s.step_id, title: s.title, trigger_phrases: s.trigger_phrases }))
-    }))
-  });
+  const decision = await runpodRouter.decide(
+    buildRouterProviderContext(manifest, {
+      transcriptSentences: ["mostremos las cifras"],
+      activeNodeId: "node_intro",
+      activeStepIndex: 0
+    })
+  );
 
   assert.equal(capturedUrl, "https://pod-vllm.proxy.runpod.net/v1/chat/completions");
   assert.equal(capturedHeaders.authorization, undefined);
