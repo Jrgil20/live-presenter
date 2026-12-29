@@ -88,6 +88,9 @@ export function buildWhisperDomainPrompt(
  * - Uses a bounded `DropOldestBuffer` so producers never block on slow inference.
  * - Builds a bounded domain + glossary `initialPrompt` and defaults to multilingual
  *   `"auto"` (never hardcoding Spanish).
+ * - Keeps listening after a failed transcription: reports `degraded` once per
+ *   outage, drops the failed window, and reports `listening` again before the
+ *   next successful transcript (`R-AU-07`, `R-RT-10`).
  */
 export class LocalWhisperAsrProvider implements AsrProvider {
   readonly audioInputMode = "raw-pcm" as const;
@@ -102,6 +105,7 @@ export class LocalWhisperAsrProvider implements AsrProvider {
   private readonly statusListeners = new Set<AsrStatusListener>();
 
   private listening = false;
+  private degraded = false;
   private draining = false;
   private drainPromise: Promise<void> | undefined;
   private idleFlushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -157,6 +161,7 @@ export class LocalWhisperAsrProvider implements AsrProvider {
     this.segmenter.reset();
     this.queue.reset();
     this.currentSegmentId = undefined;
+    this.degraded = false;
     this.listening = true;
     this.emitStatus({ state: "listening" });
   }
@@ -302,6 +307,7 @@ export class LocalWhisperAsrProvider implements AsrProvider {
   private async runJob(job: PendingWindowJob): Promise<void> {
     const initialPrompt = buildWhisperDomainPrompt(this.domainContext, this.glossaryBias);
     let response: WhisperWindowResponse;
+    let text: string;
     try {
       response = await this.transcriber.transcribeWindow({
         samples: job.samples,
@@ -310,16 +316,23 @@ export class LocalWhisperAsrProvider implements AsrProvider {
         languageHint: this.languageHint,
         isSegmentFinal: job.isSegmentFinal
       });
+      text = response.text.trim();
     } catch (error) {
-      this.listening = false;
-      this.emitStatus({
-        state: "degraded",
-        reason: `Local Whisper transcription failed: ${toErrorMessage(error)}`
-      });
+      if (this.listening && !this.degraded) {
+        this.degraded = true;
+        this.emitStatus({
+          state: "degraded",
+          reason: `Local Whisper transcription failed: ${toErrorMessage(error)}`
+        });
+      }
       return;
     }
 
-    const text = response.text.trim();
+    // Leave safe-hold before emitting, so this transcript can be routed.
+    if (this.listening && this.degraded) {
+      this.degraded = false;
+      this.emitStatus({ state: "listening" });
+    }
     if (text.length === 0) {
       return;
     }

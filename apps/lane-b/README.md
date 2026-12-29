@@ -50,6 +50,21 @@ are allowed by default; other origins are rejected with HTTP 403.
 | `/health` | HTTP `GET` | JSON health snapshot: `{ status, presentationId, asrState, safeHold }`. |
 | `/trace` | HTTP `GET` | Chronological JSON array of executed, whitelisted transition events (`R-SC-06`). |
 
+## ASR failure behavior
+
+A speech-recognition failure never stops the server or closes `/ws/session`,
+which also carries HUD state and manual controls (`R-AU-07`).
+
+| Failure | Behavior |
+| --- | --- |
+| Whisper request fails | The failed window is dropped and `degraded` is reported once per outage. The provider keeps listening and reports `listening` on the next successful request. |
+| AssemblyAI / Deepgram connection drops | The provider reports `degraded` and stays off until it is started again; the server does not reconnect it. |
+| Presenter push throws | Router safe-hold until the provider reports `listening`, or until a push is delivered if the provider reported nothing itself. |
+| `mic_qa` push throws or reports `degraded` | Q&A becomes manual only (`R-AU-03`); presenter routing is unaffected. |
+| `/ws/asr-proxy` push throws | Only that client is closed, with code 1011. |
+
+`GET /health` shows the presenter state in `asrState` and `safeHold`.
+
 ## Environment
 
 Copy root `.env.example` to `.env` (never commit secrets) or export the

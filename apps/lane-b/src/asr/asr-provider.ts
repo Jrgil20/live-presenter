@@ -34,6 +34,11 @@ export interface AsrBiasUpdate {
 
 export type AsrAudioInputMode = "raw-pcm" | "vad-windows";
 
+/**
+ * Failure semantics: a provider reports `degraded` when recognition fails and
+ * `listening` once it works again. `pushAudioChunk` may throw while the provider
+ * is not listening, so callers on a live path must guard it (`R-AU-07`).
+ */
 export interface AsrProvider {
   readonly audioInputMode?: AsrAudioInputMode;
   start(options: AsrStartOptions): Promise<void>;
