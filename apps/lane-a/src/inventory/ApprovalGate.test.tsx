@@ -72,6 +72,24 @@ describe("ApprovalGate", () => {
     expect(loadApproval("demo-pitch-5min")).toBeNull();
   });
 
+  it("says how much there is to review and that the name is required", async () => {
+    render(ui());
+    expect(await screen.findByText(/4 temas, 10 pasos y 3 tarjetas/)).toBeTruthy();
+    const input = screen.getByLabelText("Nombre de quien aprueba");
+    expect(document.getElementById(input.getAttribute("aria-describedby")!)?.textContent).toContain("Obligatorio");
+  });
+
+  it("clears the missing-name error once a name is typed", async () => {
+    render(ui());
+    await screen.findByRole("form", { name: "Revisión del contenido" });
+    fireEvent.click(screen.getByRole("button", { name: "Aprobar y empezar" }));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    const input = screen.getByLabelText("Nombre de quien aprueba");
+    fireEvent.change(input, { target: { value: "J" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(input.getAttribute("aria-describedby")).toBe("approver-hint");
+  });
+
   it("approves, stores the record and renders children", async () => {
     render(ui());
     await approve();

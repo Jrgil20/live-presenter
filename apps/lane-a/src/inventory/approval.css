@@ -4,12 +4,21 @@
 .approval-preview { background: var(--stage-bg); color: var(--stage-ink); font-size: 0.875rem; padding: 1rem; border-radius: 0.25rem; margin: 0 0 1rem; }
 .approval-preview > * + * { margin-top: 0.75rem; }
 .approval-step-id { color: var(--hud-muted); font-size: 0.8rem; margin: 0 0 0.25rem; }
-.approval label { display: block; margin: 1.5rem 0 0.25rem; }
+.approval label { display: block; margin: 0 0 0.25rem; }
 .approval input { font: inherit; padding: 0.5rem; width: 20rem; max-width: 100%; background: var(--hud-surface); color: var(--hud-ink); border: 1px solid var(--hud-muted); border-radius: 0.25rem; }
 .approval button { font: inherit; padding: 0.5rem 1rem; margin: 1rem 0.5rem 0 0; background: var(--hud-accent); color: var(--hud-bg); border: 0; border-radius: 0.25rem; cursor: pointer; touch-action: manipulation; transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out; }
 .approval button:hover { background: var(--hud-accent-hover); }
 .approval button:active { background: var(--hud-accent); }
 @media (prefers-reduced-motion: reduce) { .approval button { transition: none; } }
 .approval :is(input, button):focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
-.approval-error { color: var(--hud-accent); margin: 0.75rem 0 0; }
+.approval-summary { margin: 0; color: var(--hud-muted); }
+.approval-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.75rem; margin: 1.5rem -1.5rem -1.5rem; padding: 0.75rem 1.5rem; background: var(--hud-bg); border-top: 1px solid var(--hud-line-strong); }
+.approval-actions > div { flex: 0 1 20rem; }
+.approval-actions input { width: 100%; }
+.approval-actions button { margin: 0; }
+.approval-actions > p { flex-basis: 100%; margin: 0; font-size: 0.875rem; }
+.approval-hint { color: var(--hud-muted); }
+.approval-error { color: var(--hud-accent); }
+/* Very short windows and high zoom: the bar would cover the content it asks to review. */
+@media (max-height: 420px) { .approval-actions { position: static; } }
 .approval-note { border-left: 4px solid var(--hud-accent); padding-left: 0.75rem; }

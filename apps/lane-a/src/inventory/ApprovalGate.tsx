@@ -10,6 +10,14 @@ type State =
   | { kind: "review"; fingerprint: string; stale: boolean }
   | { kind: "approved" };
 
+const NAME_REQUIRED = "Escribe tu nombre para aprobar.";
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function describeInventory({ nodes, qa_bank }: Manifest): string {
+  const steps = nodes.reduce((total, node) => total + node.steps.length, 0);
+  return `${count(nodes.length, "tema", "temas")}, ${count(steps, "paso", "pasos")} y ${count(qa_bank.length, "tarjeta", "tarjetas")}`;
+}
+
 /** Renders children only when the stored approval matches the current inventory; otherwise the review screen. */
 export function ApprovalGate({ manifest, children }: { manifest: Manifest; children: ReactNode }) {
   const id = manifest.meta.presentation_id;
@@ -35,7 +43,7 @@ export function ApprovalGate({ manifest, children }: { manifest: Manifest; child
     e.preventDefault();
     if (state.kind !== "review") return;
     if (!name.trim()) {
-      setMessage({ text: "Escribe tu nombre para aprobar.", alert: true });
+      setMessage({ text: NAME_REQUIRED, alert: true });
       nameInput.current?.focus();
       return;
     }
@@ -70,6 +78,9 @@ export function ApprovalGate({ manifest, children }: { manifest: Manifest; child
   return (
     <main className="approval">
       <h1>{manifest.meta.title}</h1>
+      <p className="approval-summary">
+        Revisa todo antes de aprobar: {describeInventory(manifest)}. Es lo único que podrá verse en el escenario.
+      </p>
       {state.stale && <p className="approval-note">El contenido cambió desde la última aprobación. Hay que revisarlo y aprobarlo de nuevo.</p>}
       <form aria-label="Revisión del contenido" onSubmit={(e) => void approve(e)} noValidate>
         {manifest.nodes.map((node) => (
@@ -92,24 +103,34 @@ export function ApprovalGate({ manifest, children }: { manifest: Manifest; child
             </div>
           ))}
         </section>
-        <label htmlFor="approver">Nombre de quien aprueba</label>
-        <input
-          id="approver"
-          name="approver"
-          ref={nameInput}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoComplete="name"
-          aria-invalid={message?.alert && name.trim() === "" ? true : undefined}
-          aria-describedby={message ? "approver-error" : undefined}
-          required
-        />
-        {message && (
-          <p id="approver-error" className="approval-error" role={message.alert ? "alert" : undefined}>
-            {message.text}
-          </p>
-        )}
-        <button type="submit">Aprobar y empezar</button>
+        {/* Sticky, so the reviewer always sees what is left to do. */}
+        <footer className="approval-actions">
+          <div>
+            <label htmlFor="approver">Nombre de quien aprueba</label>
+            <input
+              id="approver"
+              name="approver"
+              ref={nameInput}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (message?.text === NAME_REQUIRED) setMessage(null);
+              }}
+              autoComplete="name"
+              aria-invalid={message?.alert && name.trim() === "" ? true : undefined}
+              aria-describedby={message ? "approver-error" : "approver-hint"}
+              required
+            />
+          </div>
+          <button type="submit">Aprobar y empezar</button>
+          {message ? (
+            <p id="approver-error" className="approval-error" role={message.alert ? "alert" : undefined}>
+              {message.text}
+            </p>
+          ) : (
+            <p id="approver-hint" className="approval-hint">Obligatorio. Al aprobar se abre el panel.</p>
+          )}
+        </footer>
       </form>
     </main>
   );
