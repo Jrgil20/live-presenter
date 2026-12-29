@@ -36,6 +36,15 @@ describe("createSession", () => {
   });
 });
 
+describe("restored undo block", () => {
+  const block = { nodeId: "node_metrics", until: T0 + 5_000 };
+  it("continues with the view it was saved with, and never without one", () => {
+    const restored = { stateVersion: T0, nodeId: "node_arch", stepIndex: 0, qaId: null, pinned: false, undoNodeId: "node_metrics" };
+    expect(createSession("node_intro", T0, restored, [], block).blacklist).toEqual(block);
+    expect(createSession("node_intro", T0, null, [], block).blacklist).toBeNull();
+  });
+});
+
 describe("goto", () => {
   it("jumps to step 0, clears card and pin, bumps version by 1, records trace and cooldown", () => {
     let s = run(start(), { type: "goto", nodeId: "node_arch" });

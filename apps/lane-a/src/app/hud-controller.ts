@@ -1,7 +1,7 @@
 import type { Manifest, StateTransitionEvent, Whitelist, WsEvent } from "@live-presenter/contracts";
 import type { KeyCommand } from "../core/keyboard";
 import { applyIntent, createSession, renewVersion, toActiveStateSync } from "../core/session";
-import { loadHistory, loadTemplateId, loadView, saveTemplateId, saveView, type HudChannel } from "../core/window-sync";
+import { loadBlacklist, loadHistory, loadTemplateId, loadView, saveTemplateId, saveView, type HudChannel } from "../core/window-sync";
 import { interpret, mergeSegment, type IgnoredEventType } from "../live/inbound";
 import type { LaneBLink } from "../live/link";
 import { acceptProposal, propose } from "../live/proposals";
@@ -96,12 +96,14 @@ export function createHudController({
   const storedTemplateId = loadTemplateId(presentationId);
   const initialTemplateId = storedTemplateId !== null && isTemplateId(storedTemplateId) ? storedTemplateId : null;
 
+  const openedAt = Date.now();
   let state: HudState = {
     session: createSession(
       firstNode.topic_id,
-      Date.now(),
+      openedAt,
       loadView(presentationId, whitelist),
-      loadHistory(presentationId, whitelist)
+      loadHistory(presentationId, whitelist),
+      loadBlacklist(presentationId, whitelist, openedAt)
     ),
     proposal: null,
     mode: "copilot",
@@ -135,8 +137,8 @@ export function createHudController({
   };
 
   const publish = () => {
-    const { view, history } = state.session;
-    saveView(presentationId, view, history);
+    const { view, history, blacklist } = state.session;
+    saveView(presentationId, view, history, blacklist);
     channel.publishView(view);
     sendSync?.(toActiveStateSync(view));
   };

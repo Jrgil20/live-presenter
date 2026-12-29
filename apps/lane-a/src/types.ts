@@ -25,10 +25,16 @@ export type Intent =
 
 export type ViewSnapshot = Pick<ConfirmedView, "nodeId" | "stepIndex" | "qaId">;
 
+/** Node just undone, and when it may be suggested again (ms). */
+export interface Blacklist {
+  nodeId: string;
+  until: number;
+}
+
 export interface Session {
   view: ConfirmedView;
   history: ViewSnapshot[];
-  blacklist: { nodeId: string; until: number } | null;
+  blacklist: Blacklist | null;
   /** Proposals are ignored before this time (ms). */
   cooldownUntil: number;
   trace: StateTransitionEvent[];

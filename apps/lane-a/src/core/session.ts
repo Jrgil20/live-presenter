@@ -1,21 +1,22 @@
 import type { ActiveStateSyncEvent, StateTransitionEvent, Whitelist } from "@live-presenter/contracts";
-import type { ApplyResult, ConfirmedView, Intent, RejectReason, Session, ViewSnapshot } from "../types";
+import type { ApplyResult, Blacklist, ConfirmedView, Intent, RejectReason, Session, ViewSnapshot } from "../types";
 
 export const TRANSITION_MS = 450;
 export const COOLDOWN_MS = 1_200;
 export const BLACKLIST_MS = 9_000;
 
-/** `restored` and `history` were saved together and already passed validation. */
+/** `restored`, `history` and `blacklist` were saved together and already passed validation. */
 export function createSession(
   firstNodeId: string,
   now: number,
   restored?: ConfirmedView | null,
-  history: ViewSnapshot[] = []
+  history: ViewSnapshot[] = [],
+  blacklist: Blacklist | null = null
 ): Session {
   const view: ConfirmedView = restored
     ? { ...restored, stateVersion: Math.max(now, restored.stateVersion + 1), undoNodeId: null }
     : { stateVersion: now, nodeId: firstNodeId, stepIndex: 0, qaId: null, pinned: false, undoNodeId: null };
-  return { view, history: restored ? history : [], blacklist: null, cooldownUntil: 0, trace: [] };
+  return { view, history: restored ? history : [], blacklist: restored ? blacklist : null, cooldownUntil: 0, trace: [] };
 }
 
 /** Same content under a newer version, so the stage prefers it over what another HUD sent. */

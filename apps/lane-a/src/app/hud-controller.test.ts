@@ -368,6 +368,24 @@ test("an accepted action clears the notice at once, and closing leaves no timer 
   expect(vi.getTimerCount()).toBe(0);
 });
 
+test("a reload keeps the undo block for the time it had left", () => {
+  const first = setup();
+  first.controller.key({ type: "goto_index", index: 3 });
+  vi.advanceTimersByTime(5_000);
+  first.controller.key({ type: "undo" });
+  first.controller.close();
+  vi.advanceTimersByTime(5_000);
+  const { controller } = setup();
+  controller.receive(candidate);
+  expect(controller.getState().proposal).toBeNull();
+  vi.advanceTimersByTime(3_999);
+  controller.receive(candidate);
+  expect(controller.getState().proposal).toBeNull();
+  vi.advanceTimersByTime(1);
+  controller.receive(candidate);
+  expect(controller.getState().proposal).not.toBeNull();
+});
+
 test("taking control republishes the same view under a newer version than any other HUD could have", () => {
   const { controller, views, synced, templates } = setup();
   controller.actions.setTemplate("lima");

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { whitelist } from "../manifest";
 import type { ConfirmedView } from "../types";
-import { loadHistory, loadTemplateId, loadView, openHudChannel, openStageChannel, saveTemplateId, saveView } from "./window-sync";
+import { BLACKLIST_MS } from "./session";
+import { loadBlacklist, loadHistory, loadTemplateId, loadView, openHudChannel, openStageChannel, saveTemplateId, saveView } from "./window-sync";
 
 const view = (over: Partial<ConfirmedView> = {}): ConfirmedView => ({
   stateVersion: 10, nodeId: "node_arch", stepIndex: 1, qaId: null, pinned: false, undoNodeId: null, ...over
@@ -205,5 +206,38 @@ describe("saved history", () => {
   it("keeps only the fields of a snapshot", () => {
     store([{ ...entry, transcript: "secret" }]);
     expect(loadHistory("p1", whitelist)).toEqual([entry]);
+  });
+});
+
+describe("saved undo block", () => {
+  const now = 1_000_000;
+  const store = (blacklist: unknown) =>
+    sessionStorage.setItem("live-presenter:view:p1", JSON.stringify({ ...view(), history: [], blacklist }));
+
+  it("round-trips with the view, per presentation, until it ends", () => {
+    const block = { nodeId: "node_metrics", until: now + BLACKLIST_MS };
+    saveView("p1", view(), [], block);
+    expect(loadBlacklist("p1", whitelist, now)).toEqual(block);
+    expect(loadBlacklist("p1", whitelist, block.until - 1)).toEqual(block);
+    expect(loadBlacklist("p1", whitelist, block.until)).toBeNull();
+    expect(loadBlacklist("p2", whitelist, now)).toBeNull();
+    expect(loadView("p1", whitelist)).toEqual(view());
+    saveView("p1", view());
+    expect(loadBlacklist("p1", whitelist, now)).toBeNull();
+  });
+  it("is dropped when malformed, outside the manifest or longer than an undo can set (R-CI-03)", () => {
+    for (const bad of [
+      null, "x", {}, { nodeId: "node_nope", until: now + 1 }, { nodeId: "node_metrics" }, { nodeId: "node_metrics", until: "9" },
+      { nodeId: 3, until: now + 1 }, { nodeId: "node_metrics", until: now + BLACKLIST_MS + 1 }
+    ]) {
+      store(bad);
+      expect(loadBlacklist("p1", whitelist, now)).toBeNull();
+    }
+    sessionStorage.setItem("live-presenter:view:p1", "{nope");
+    expect(loadBlacklist("p1", whitelist, now)).toBeNull();
+  });
+  it("keeps only the fields of a block", () => {
+    store({ nodeId: "node_metrics", until: now + 1, transcript: "secret" });
+    expect(loadBlacklist("p1", whitelist, now)).toEqual({ nodeId: "node_metrics", until: now + 1 });
   });
 });
