@@ -100,9 +100,16 @@ The stage has 15 templates in `src/templates`. Each one sets colours, type, one 
 
 The HUD is dark for a dim lectern. Its colours live in `src/tokens.css`.
 
+### Entry and waiting states
+
+- `/` links to the HUD and the stage. It opens no channel and holds no state.
+- Until the first confirmed view the stage shows a neutral dark waiting screen. Its text appears after 400 ms, so a reload mid-talk does not flash it.
+- The template list loads on demand. While it loads, or if it fails, the HUD and its keys keep working.
+- Without a voice link the HUD only shows it as text. A failed first connection or a lost one is announced once, not on every retry.
+
 ### Approval
 
-Before going live the HUD lists every node, step and card with its image and source. Approving stores name, time and a SHA-256 of the canonical manifest plus the bytes of every referenced asset. A missing asset blocks approval. Any later change requires a new approval (D4).
+Before going live the HUD lists every node, step and card with its image and source. Approving stores name, time and a SHA-256 of the canonical manifest plus the bytes of every referenced asset. The name field and the button stay visible while reviewing. A missing asset blocks approval. Any later change requires a new approval (D4).
 
 ## Work split
 
