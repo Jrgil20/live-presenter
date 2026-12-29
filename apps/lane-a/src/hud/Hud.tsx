@@ -30,6 +30,12 @@ export interface HudProps {
   actions: HudActions;
 }
 
+const CONTROL_TEXT: Record<Exclude<HudControl, "sole" | "checking">, string> = {
+  shared: "Hay otro panel abierto en este navegador. El escenario sigue a este; cierra el otro.",
+  passive: "Otro panel maneja el escenario y lo que hagas aquí no llega. Al usar este, el escenario pasará a lo que ves aquí.",
+  vacant: "Ningún panel maneja el escenario. Al usar este, el escenario pasará a lo que ves aquí."
+};
+
 const LINK_TEXT: Record<LinkStatus, string> = {
   offline: "Sin conexión de voz. El teclado funciona.",
   connecting: "Conectando con la voz…",
@@ -211,14 +217,12 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
         )}
         {/* Keyed inside a stable region, so the same text is announced again when it happens again. */}
         <p role="status" className="notice" title={notice?.text}>{notice && <span key={notice.id}>{notice.text}</span>}</p>
-        {control !== "sole" && (
+        {control !== "sole" && control !== "checking" && (
           <div className="hud-control">
             <p key={control} role="alert">
-              {control === "shared"
-                ? "Hay otro panel abierto en este navegador. El escenario sigue a este; cierra el otro."
-                : "Otro panel tomó el control. Lo que hagas aquí no llega al escenario."}
+              {CONTROL_TEXT[control]}
             </p>
-            {control === "displaced" && (
+            {control !== "shared" && (
               <button type="button" onClick={press(() => actions.takeControl())}>Usar este panel</button>
             )}
           </div>

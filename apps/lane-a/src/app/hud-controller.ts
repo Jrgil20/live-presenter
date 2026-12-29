@@ -21,6 +21,9 @@ import type {
   TranscriptSegment
 } from "../types";
 
+/** Whether a HUD in this state reaches the stage and Lane B. */
+export const drives = (control: HudControl) => control === "sole" || control === "shared";
+
 /** With no LISTENING event for this long, the speaker is considered silent. */
 const SILENCE_MS = 400;
 /** Long enough to read one sentence twice; after that the notice no longer describes what is on screen. */
@@ -78,8 +81,10 @@ export interface HudControllerOptions {
   sendSync: LaneBLink["send"] | null;
   /** Optional Lane B `/trace` sink; absent in local-only tests/modes. */
   sendTrace?: LaneBLink["sendTrace"] | null;
-  /** Tells the other HUD windows that this one drives the stage from now on. */
+  /** Asks for the stage. `setControl` reports when this HUD has it. */
   claimControl?: () => void;
+  /** Whether this HUD drives the stage from the start. With `checking` it publishes nothing until `setControl` says so. */
+  initialControl?: HudControl;
 }
 
 export function createHudController({
@@ -88,7 +93,8 @@ export function createHudController({
   channel,
   sendSync,
   sendTrace,
-  claimControl
+  claimControl,
+  initialControl = "sole"
 }: HudControllerOptions): HudController {
   const presentationId = manifest.meta.presentation_id;
   const firstNode = manifest.nodes[0];
@@ -111,7 +117,7 @@ export function createHudController({
     listening: false,
     link: "offline",
     notice: null,
-    control: "sole",
+    control: initialControl,
     templateId: initialTemplateId
   };
   const listeners = new Set<() => void>();
@@ -139,6 +145,7 @@ export function createHudController({
   const publish = () => {
     const { view, history, blacklist } = state.session;
     saveView(presentationId, view, history, blacklist);
+    if (!drives(state.control)) return;
     channel.publishView(view);
     sendSync?.(toActiveStateSync(view));
   };
@@ -163,7 +170,7 @@ export function createHudController({
       result.session.trace.length > previousTraceLength
         ? result.session.trace[result.session.trace.length - 1]
         : undefined;
-    if (transition !== undefined) {
+    if (transition !== undefined && drives(state.control)) {
       sendTrace?.(transition);
     }
     // Any change makes the pending proposal stale.
@@ -189,17 +196,21 @@ export function createHudController({
     return { type: "reveal", nodeId, stepIndex: stepIndex + 1 };
   };
 
+  const publishPulse = (level: number) => {
+    if (drives(state.control)) channel.publishPulse(level);
+  };
+
   const pulse = (level: number) => {
     clearTimeout(silence);
     silence = setTimeout(() => {
-      channel.publishPulse(0);
+      publishPulse(0);
       set({ listening: false });
     }, SILENCE_MS);
-    channel.publishPulse(level);
+    publishPulse(level);
     if (!state.listening) set({ listening: true });
   };
 
-  const receive = (event: WsEvent) => {
+  const react = (event: WsEvent) => {
     const effect = interpret(event);
     switch (effect.type) {
       case "pulse":
@@ -215,8 +226,17 @@ export function createHudController({
     }
   };
 
+  /**
+   * Lane B follows the HUD that drives the stage and answers every open one. Its suggestions and undo are about that
+   * view, so any other HUD only shows the transcript and the microphone.
+   */
+  const receive = (event: WsEvent) => {
+    if (drives(state.control) || event.type === "LISTENING" || event.type === "TRANSCRIPT_UPDATE") react(event);
+  };
+
+  // Rehearsal is started by hand in this panel, so it also works without the stage.
   const simulated = (action: SimulatedAction) => {
-    if (action.type === "event") receive(action.event);
+    if (action.type === "event") react(action.event);
     else suggest(action.type === "propose" ? action.intent : nextStep(), null);
   };
 
@@ -240,16 +260,30 @@ export function createHudController({
     setTemplate(templateId) {
       if (!isTemplateId(templateId)) return;
       saveTemplateId(presentationId, templateId);
-      channel.publishTemplate(templateId);
+      if (drives(state.control)) channel.publishTemplate(templateId);
       set({ templateId });
     },
-    takeControl() {
-      claimControl?.();
+    takeControl: () => claimControl?.()
+  };
+
+  const start = () => {
+    if (state.templateId && drives(state.control)) channel.publishTemplate(state.templateId);
+    publish();
+  };
+
+  const setControl = (control: HudControl) => {
+    const had = drives(state.control);
+    const has = drives(control);
+    if (had !== has) {
+      // A suggestion or a countdown belongs to the view of the HUD that drove when it arrived.
+      stopScenario?.();
       setProposal(null);
-      set({ session: renewVersion(state.session, Date.now()) });
-      if (state.templateId) channel.publishTemplate(state.templateId);
-      publish();
     }
+    set({ control });
+    if (had || !has) return;
+    // The stage prefers the newest version, and another HUD may have sent one after this one opened.
+    set({ session: renewVersion(state.session, Date.now()) });
+    start();
   };
 
   const key = (command: KeyCommand) => {
@@ -276,8 +310,7 @@ export function createHudController({
     }
   };
 
-  if (state.templateId) channel.publishTemplate(state.templateId);
-  publish();
+  start();
 
   return {
     getState: () => state,
@@ -289,7 +322,7 @@ export function createHudController({
     key,
     receive,
     setLink: (link) => set({ link }),
-    setControl: (control) => set({ control }),
+    setControl,
     resync: publish,
     close() {
       clearTimeout(countdown);

@@ -443,18 +443,25 @@ describe("Windows", () => {
     vi.restoreAllMocks();
   });
 
-  it("warns about another HUD and offers the stage back only when this one lost it", () => {
-    setup();
-    expect(screen.queryByRole("alert")).toBeNull();
-    cleanup();
+  it("warns about another HUD, and offers the stage only when this one does not drive it", () => {
+    for (const control of ["sole", "checking"] as const) {
+      setup({ control });
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Usar este panel" })).toBeNull();
+      cleanup();
+    }
     setup({ control: "shared" });
     expect(screen.getByRole("alert").textContent).toContain("Hay otro panel abierto");
     expect(screen.queryByRole("button", { name: "Usar este panel" })).toBeNull();
     cleanup();
-    const a = setup({ control: "displaced" });
-    expect(screen.getByRole("alert").textContent).toContain("no llega al escenario");
-    fireEvent.click(btn("Usar este panel"));
-    expect(a.takeControl).toHaveBeenCalledOnce();
+    for (const [control, warning] of [["passive", "Otro panel maneja el escenario"], ["vacant", "Ningún panel maneja el escenario"]] as const) {
+      const a = setup({ control });
+      expect(screen.getByRole("alert").textContent).toContain(warning);
+      expect(a.takeControl).not.toHaveBeenCalled();
+      fireEvent.click(btn("Usar este panel"));
+      expect(a.takeControl).toHaveBeenCalledOnce();
+      cleanup();
+    }
   });
 });
 

@@ -1,27 +1,30 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ActiveStateSyncEvent, StateTransitionEvent } from "@live-presenter/contracts";
 import { manifest, whitelist } from "../manifest";
-import type { ConfirmedView } from "../types";
+import type { ConfirmedView, HudControl } from "../types";
 import { createHudController, NOTICE_MS } from "./hud-controller";
 
-function setup() {
+function setup(initialControl?: HudControl) {
   const views: ConfirmedView[] = [];
   const pulses: number[] = [];
   const synced: ActiveStateSyncEvent[] = [];
   const traces: StateTransitionEvent[] = [];
   const templates: string[] = [];
+  const claims: boolean[] = [];
   const controller = createHudController({
     manifest,
     whitelist,
     channel: { publishView: (v) => views.push(v), publishPulse: (p) => pulses.push(p), publishTemplate: (id) => templates.push(id), close() {} },
     sendSync: (event) => synced.push(event),
-    sendTrace: (event) => traces.push(event)
+    sendTrace: (event) => traces.push(event),
+    claimControl: () => claims.push(true),
+    ...(initialControl && { initialControl })
   });
   const shown = () => {
     const { nodeId, stepIndex, qaId } = views.at(-1)!;
     return [nodeId, stepIndex, qaId];
   };
-  return { controller, views, pulses, synced, traces, templates, shown };
+  return { controller, views, pulses, synced, traces, templates, claims, shown };
 }
 
 beforeEach(() => {
@@ -386,15 +389,81 @@ test("a reload keeps the undo block for the time it had left", () => {
   expect(controller.getState().proposal).not.toBeNull();
 });
 
-test("taking control republishes the same view under a newer version than any other HUD could have", () => {
-  const { controller, views, synced, templates } = setup();
+test("a new HUD publishes nothing until it knows it drives the stage", () => {
+  localStorage.setItem(`live-presenter:template:${manifest.meta.presentation_id}`, "lima");
+  const { controller, views, synced, templates } = setup("checking");
+  controller.resync();
+  expect([views, synced, templates]).toEqual([[], [], []]);
+  controller.setControl("sole");
+  expect(views).toHaveLength(1);
+  expect(synced).toHaveLength(1);
+  expect(templates).toEqual(["lima"]);
+  controller.setControl("shared");
+  expect(views).toHaveLength(1);
+});
+
+test("a passive HUD sends nothing to the stage or Lane B, whatever is done in it", () => {
+  const { controller, views, synced, traces, templates, pulses } = setup("checking");
+  controller.setControl("passive");
+  controller.key({ type: "goto_index", index: 2 });
+  controller.key({ type: "next" });
+  controller.key({ type: "qa_index", index: 0 });
+  controller.key({ type: "undo" });
+  controller.actions.setTemplate("lima");
+  controller.receive({ type: "LISTENING", rms_level: 0.5 });
+  controller.actions.simulate("next-step");
+  controller.resync();
+  vi.advanceTimersByTime(10_000);
+  controller.setControl("vacant");
+  controller.key({ type: "next" });
+  expect([views, synced, traces, templates, pulses]).toEqual([[], [], [], [], []]);
+  expect(controller.getState().session.view.nodeId).toBe("node_arch");
+});
+
+test("voice shows the transcript in a passive HUD but never suggests, undoes or notifies there", () => {
+  const { controller } = setup("passive");
+  controller.actions.setMode("guided");
+  controller.key({ type: "goto_index", index: 2 });
+  vi.advanceTimersByTime(2_000);
+  const { view } = controller.getState().session;
+  controller.receive({ type: "ANTICIPATING", candidate_node_id: "node_arch", candidate_step_index: 1, confidence: 0.8 });
+  controller.receive(candidate);
+  controller.receive({ type: "UNDO_LAST_TRANSITION" });
+  controller.receive({ type: "GOTO_NODE", target_id: "node_metrics", transition_ms: 450 });
+  controller.receive({ type: "TRANSCRIPT_UPDATE", segment_id: "s1", text: "veamos", is_final: false, language: "es" });
+  controller.receive({ type: "LISTENING", rms_level: 0.5 });
+  expect(controller.getState()).toMatchObject({ proposal: null, notice: null, listening: true });
+  expect(controller.getState().segments).toHaveLength(1);
+  vi.advanceTimersByTime(1_000);
+  expect(controller.getState().session.view).toBe(view);
+});
+
+test("losing the stage drops the pending countdown and a running rehearsal", () => {
+  const { controller, views } = setup();
+  controller.actions.setMode("guided");
+  controller.actions.simulate("next-step");
+  while (!controller.getState().proposal) vi.advanceTimersByTime(10);
+  controller.setControl("passive");
+  expect(controller.getState().proposal).toBeNull();
+  vi.advanceTimersByTime(10_000);
+  expect(controller.getState().proposal).toBeNull();
+  expect(controller.getState().session.view.stepIndex).toBe(0);
+  expect(views).toHaveLength(1);
+});
+
+test("taking control waits for the stage, then publishes this view under a newer version than any other HUD could have", () => {
+  const { controller, views, synced, templates, claims } = setup();
   controller.actions.setTemplate("lima");
   controller.key({ type: "goto_index", index: 2 });
-  controller.setControl("displaced");
-  expect(controller.getState().control).toBe("displaced");
+  controller.setControl("passive");
   vi.advanceTimersByTime(60_000);
   const before = views.at(-1)!;
+  const sent = views.length;
   controller.actions.takeControl();
+  expect(claims).toHaveLength(1);
+  expect(views).toHaveLength(sent);
+  controller.setControl("shared");
+  expect(views).toHaveLength(sent + 1);
   expect(views.at(-1)).toEqual({ ...before, stateVersion: Date.now() });
   expect(synced.at(-1)?.state_version).toBe(Date.now());
   expect(templates).toEqual(["lima", "lima"]);

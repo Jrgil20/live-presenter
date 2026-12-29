@@ -14,10 +14,11 @@ const BASE_DELAY_MS = 500;
 const MAX_DELAY_MS = 8000;
 const OPEN = 1;
 
-/** Reconnects with capped backoff. Never throws. */
+/** Reconnects with capped backoff. `maySend` is asked before every frame, the one after a reconnect included. Never throws. */
 export function openLaneBLink(
   url: string,
-  handlers: { onEvent(event: WsEvent): void; onStatus(status: LinkStatus): void }
+  handlers: { onEvent(event: WsEvent): void; onStatus(status: LinkStatus): void },
+  maySend: () => boolean = () => true
 ): LaneBLink {
   let socket: WebSocket | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -34,7 +35,7 @@ export function openLaneBLink(
   };
 
   const push = (ws: WebSocket) => {
-    if (!latest) return;
+    if (!latest || !maySend()) return;
     try {
       ws.send(JSON.stringify(latest));
     } catch {
@@ -88,7 +89,7 @@ export function openLaneBLink(
       if (socket && socket.readyState === OPEN) push(socket);
     },
     sendTrace(event) {
-      if (closed || !socket || socket.readyState !== OPEN) return;
+      if (closed || !maySend() || !socket || socket.readyState !== OPEN) return;
       try {
         socket.send(JSON.stringify(event));
       } catch {
