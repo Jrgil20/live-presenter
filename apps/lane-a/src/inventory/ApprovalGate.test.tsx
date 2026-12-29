@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import raw from "../../../../examples/manifest.example.json";
 import type { Manifest } from "@live-presenter/contracts";
@@ -140,5 +140,23 @@ describe("ApprovalGate", () => {
     await approve();
     expect(await screen.findByText(assets[0]!)).toBeTruthy();
     expect(loadApproval("demo-pitch-5min")).toBeNull();
+  });
+
+  it("keeps the main landmark while checking, with the status inside it", async () => {
+    render(ui());
+    const main = screen.getByRole("main");
+    expect(within(main).getByRole("status").textContent).toBe("Comprobando recursos…");
+    await screen.findByRole("form", { name: "Revisión del contenido" });
+    expect(screen.getByRole("main")).toBe(main);
+  });
+
+  it("names steps and cards in plain words, never with internal ids", async () => {
+    render(ui());
+    const form = await screen.findByRole("form", { name: "Revisión del contenido" });
+    expect(within(form).getAllByText("Paso 1: Título")).toHaveLength(4);
+    expect(within(form).getByText("Paso 2: Bloque de código")).toBeTruthy();
+    expect(within(form).getByText("Paso 3: Gráfico")).toBeTruthy();
+    expect(within(form).getByText("Tarjeta Q3")).toBeTruthy();
+    expect(form.textContent).not.toMatch(/\b(step|qa|node)_/);
   });
 });
