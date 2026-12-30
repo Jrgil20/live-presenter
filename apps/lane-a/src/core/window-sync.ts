@@ -1,5 +1,6 @@
 import type { Whitelist } from "@live-presenter/contracts";
-import type { ConfirmedView, StageMessage, ViewSnapshot } from "../types";
+import { BLACKLIST_MS } from "./session";
+import type { Blacklist, ConfirmedView, StageMessage, ViewSnapshot } from "../types";
 
 const CHANNEL = "live-presenter:stage";
 const templateKey = (presentationId: string) => `live-presenter:template:${presentationId}`;
@@ -90,10 +91,15 @@ export function openStageChannel(
   return () => channel.close();
 }
 
-/** sessionStorage, so a HUD reload keeps the confirmed view and its undo history. One entry, so they always match. Never throws. */
-export function saveView(presentationId: string, view: ConfirmedView, history: ViewSnapshot[] = []): void {
+/** sessionStorage, so a HUD reload keeps the confirmed view, its undo history and the undo block. One entry, so they always match. Never throws. */
+export function saveView(
+  presentationId: string,
+  view: ConfirmedView,
+  history: ViewSnapshot[] = [],
+  blacklist: Blacklist | null = null
+): void {
   try {
-    sessionStorage.setItem(storageKey(presentationId), JSON.stringify({ ...view, history }));
+    sessionStorage.setItem(storageKey(presentationId), JSON.stringify({ ...view, history, blacklist }));
   } catch {
     // Storage is a convenience; the live view does not depend on it.
   }
@@ -122,6 +128,20 @@ export function loadHistory(presentationId: string, whitelist: Whitelist): ViewS
     return history;
   } catch {
     return [];
+  }
+}
+
+/** Null once it has expired. One that ends later than any undo could set is not trusted: it would silence voice for a node. */
+export function loadBlacklist(presentationId: string, whitelist: Whitelist, now: number): Blacklist | null {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(storageKey(presentationId)) ?? "null");
+    if (!isRecord(saved) || !isRecord(saved.blacklist)) return null;
+    const { nodeId, until } = saved.blacklist;
+    if (typeof nodeId !== "string" || !whitelist.hasNode(nodeId)) return null;
+    if (typeof until !== "number" || !(until > now && until <= now + BLACKLIST_MS)) return null;
+    return { nodeId, until };
+  } catch {
+    return null;
   }
 }
 

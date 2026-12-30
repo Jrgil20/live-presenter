@@ -59,6 +59,30 @@ describe("ApprovalGate", () => {
     expect(await screen.findByRole("form", { name: "Revisión del contenido" })).toBeTruthy();
   });
 
+  it("keeps keyboard focus through a retry: on the status while checking, then on the result", async () => {
+    missing = new Set([assets[0]!]);
+    render(ui());
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(document.activeElement).toBe(document.body);
+    retry.focus();
+    fireEvent.click(retry);
+    expect(document.activeElement).toBe(screen.getByRole("status"));
+    const again = await screen.findByRole("button", { name: "Reintentar" });
+    expect(again).not.toBe(retry);
+    expect(document.activeElement).toBe(again);
+    expect(document.getElementById(again.getAttribute("aria-describedby")!)?.textContent).toContain("No se puede aprobar");
+    missing = new Set();
+    fireEvent.click(again);
+    await screen.findByRole("form", { name: "Revisión del contenido" });
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+
+  it("does not move focus when the page opens", async () => {
+    render(ui());
+    await screen.findByRole("form", { name: "Revisión del contenido" });
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("requires a name", async () => {
     render(ui());
     await screen.findByRole("form", { name: "Revisión del contenido" });
@@ -139,6 +163,7 @@ describe("ApprovalGate", () => {
     missing = new Set([assets[0]!]);
     await approve();
     expect(await screen.findByText(assets[0]!)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Reintentar" }));
     expect(loadApproval("demo-pitch-5min")).toBeNull();
   });
 

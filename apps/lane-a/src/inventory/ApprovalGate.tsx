@@ -25,6 +25,9 @@ export function ApprovalGate({ manifest, children }: { manifest: Manifest; child
   const [name, setName] = useState("");
   const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
+  /** Where focus goes when the button that was pressed is replaced by another screen. */
+  const landing = useRef<HTMLElement | null>(null);
+  const moveFocus = useRef(false);
 
   const check = useCallback(async () => {
     setState({ kind: "checking" });
@@ -39,6 +42,16 @@ export function ApprovalGate({ manifest, children }: { manifest: Manifest; child
     void check();
   }, [check]);
 
+  // Never on the first load, so opening the page does not move focus.
+  useEffect(() => {
+    if (moveFocus.current) landing.current?.focus();
+  }, [state.kind]);
+
+  function retry() {
+    moveFocus.current = true;
+    void check();
+  }
+
   async function approve(e: FormEvent) {
     e.preventDefault();
     if (state.kind !== "review") return;
@@ -48,7 +61,10 @@ export function ApprovalGate({ manifest, children }: { manifest: Manifest; child
       return;
     }
     const now = await checkInventory(manifest);
-    if (!now.ok) return setState({ kind: "missing", assets: now.missingAssets });
+    if (!now.ok) {
+      moveFocus.current = true;
+      return setState({ kind: "missing", assets: now.missingAssets });
+    }
     if (now.fingerprint !== state.fingerprint) {
       setState({ ...state, fingerprint: now.fingerprint });
       setMessage({ text: "Los archivos cambiaron mientras revisabas. Revisa de nuevo y aprueba otra vez.", alert: true });
@@ -64,20 +80,27 @@ export function ApprovalGate({ manifest, children }: { manifest: Manifest; child
   }
 
   if (state.kind === "approved") return <>{children}</>;
-  if (state.kind === "checking") return <main className="approval"><p role="status">Comprobando recursos…</p></main>;
+  if (state.kind === "checking") {
+    return (
+      <main className="approval">
+        <p role="status" tabIndex={-1} ref={(el) => { landing.current = el; }}>Comprobando recursos…</p>
+      </main>
+    );
+  }
   if (state.kind === "missing") {
     return (
       <main className="approval">
         <h1>Faltan recursos</h1>
-        <p>No se puede aprobar hasta que estos archivos existan y sean imágenes:</p>
+        <p id="missing-reason">No se puede aprobar hasta que estos archivos existan y sean imágenes:</p>
         <ul>{state.assets.map((a) => <li key={a}><code>{a}</code></li>)}</ul>
-        <button type="button" onClick={() => void check()}>Reintentar</button>
+        {/* Described by the reason, so getting focus back also says that files are still missing. */}
+        <button type="button" ref={(el) => { landing.current = el; }} aria-describedby="missing-reason" onClick={retry}>Reintentar</button>
       </main>
     );
   }
   return (
     <main className="approval">
-      <h1>{manifest.meta.title}</h1>
+      <h1 tabIndex={-1} ref={(el) => { landing.current = el; }}>{manifest.meta.title}</h1>
       <p className="approval-summary">
         Revisa todo antes de aprobar: {describeInventory(manifest)}. Es lo único que podrá verse en el escenario.
       </p>

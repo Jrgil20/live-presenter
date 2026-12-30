@@ -13,30 +13,31 @@ import "@fontsource-variable/manrope/wght.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/600.css";
 import "../tokens.css";
-import { createHudController, type HudController } from "./hud-controller";
+import { createHudController, drives, type HudController } from "./hud-controller";
 
 const LANE_B_URL: string | undefined = import.meta.env.VITE_LANE_B_URL;
 
 function startSession(): { controller: HudController; stop(): void } {
-  let control: HudControl = "sole";
+  let control: HudControl = "checking";
   // Only one HUD at a time reaches the stage and Lane B, whose trace has no way to tell two apart.
-  const drivesStage = () => control !== "displaced";
+  const drivesStage = () => drives(control);
   const channel = openHudChannel(drivesStage);
   let link: LaneBLink | undefined;
   const controller = createHudController({
     manifest,
     whitelist,
     channel,
-    sendSync: LANE_B_URL ? (event) => drivesStage() && link?.send(event) : null,
-    sendTrace: LANE_B_URL ? (event) => drivesStage() && link?.sendTrace(event) : null,
-    claimControl: () => presence.claim()
+    sendSync: LANE_B_URL ? (event) => link?.send(event) : null,
+    sendTrace: LANE_B_URL ? (event) => link?.sendTrace(event) : null,
+    claimControl: () => presence.claim(),
+    initialControl: control
   });
   const presence = openHudPresence((next) => {
     control = next;
     controller.setControl(next);
   });
   if (LANE_B_URL) {
-    link = openLaneBLink(LANE_B_URL, { onEvent: controller.receive, onStatus: controller.setLink });
+    link = openLaneBLink(LANE_B_URL, { onEvent: controller.receive, onStatus: controller.setLink }, drivesStage);
     controller.resync();
   }
 

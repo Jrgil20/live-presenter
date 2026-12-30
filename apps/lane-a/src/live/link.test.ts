@@ -36,10 +36,10 @@ class FakeWS {
 
 const sync = (v: number): ActiveStateSyncEvent => ({ type: "ACTIVE_STATE_SYNC", state_version: v, active_node_id: "node_arch", active_step_index: 0, pinned: false });
 
-function setup() {
+function setup(maySend?: () => boolean) {
   const statuses: LinkStatus[] = [];
   const events: WsEvent[] = [];
-  const link = openLaneBLink("ws://x", { onEvent: (e) => events.push(e), onStatus: (s) => statuses.push(s) });
+  const link = openLaneBLink("ws://x", { onEvent: (e) => events.push(e), onStatus: (s) => statuses.push(s) }, maySend);
   return { link, statuses, events };
 }
 
@@ -177,6 +177,26 @@ describe("openLaneBLink", () => {
     link.close();
     link.sendTrace({ type: "REVEAL_STEP", target_id: "node_arch", step_index: 1, transition_ms: 450 });
     expect(ws2.sent.map((s) => JSON.parse(s))).toEqual([sync(1)]);
+  });
+
+  it("sends nothing while it may not, not even the last state after a reconnect", () => {
+    let may = true;
+    const { link, events } = setup(() => may);
+    FakeWS.all[0]!.open();
+    link.send(sync(1));
+    may = false;
+    FakeWS.all[0]!.drop();
+    vi.advanceTimersByTime(500);
+    const ws = FakeWS.all[1]!;
+    ws.open();
+    link.send(sync(2));
+    link.sendTrace({ type: "GOTO_NODE", target_id: "node_metrics", transition_ms: 450 });
+    expect(ws.sent).toEqual([]);
+    ws.onmessage?.({ data: JSON.stringify({ type: "LISTENING", rms_level: 0.5 }) });
+    expect(events).toHaveLength(1);
+    may = true;
+    link.send(sync(3));
+    expect(ws.sent.map((s) => JSON.parse(s))).toEqual([sync(3)]);
   });
 
   it("does not throw if send itself throws", () => {

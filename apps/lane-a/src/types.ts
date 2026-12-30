@@ -25,10 +25,16 @@ export type Intent =
 
 export type ViewSnapshot = Pick<ConfirmedView, "nodeId" | "stepIndex" | "qaId">;
 
+/** Node just undone, and when it may be suggested again (ms). */
+export interface Blacklist {
+  nodeId: string;
+  until: number;
+}
+
 export interface Session {
   view: ConfirmedView;
   history: ViewSnapshot[];
-  blacklist: { nodeId: string; until: number } | null;
+  blacklist: Blacklist | null;
   /** Proposals are ignored before this time (ms). */
   cooldownUntil: number;
   trace: StateTransitionEvent[];
@@ -71,8 +77,11 @@ export interface Notice {
   text: string;
 }
 
-/** Which HUD window drives the stage: this one alone, this one with others open, or another one. */
-export type HudControl = "sole" | "shared" | "displaced";
+/**
+ * Which HUD window drives the stage. `sole` and `shared` drive it, alone or with others open. `passive` leaves it to
+ * another HUD, `vacant` means no HUD drives it now, and `checking` lasts until a new HUD knows whether one does.
+ */
+export type HudControl = "checking" | "sole" | "shared" | "passive" | "vacant";
 
 export type LinkStatus = "offline" | "connecting" | "online";
 
@@ -90,6 +99,6 @@ export interface HudActions {
   setMode(mode: Mode): void;
   simulate(scenarioId: string): void;
   setTemplate(id: string): void;
-  /** Makes this HUD drive the stage again and publishes its view. */
+  /** Makes this HUD drive the stage with the view it has now. */
   takeControl(): void;
 }

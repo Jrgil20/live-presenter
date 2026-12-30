@@ -23,7 +23,7 @@ pnpm --filter @live-presenter/lane-a dev
 | `Z`, `Backspace` | Undo |
 | `P` | Pin |
 
-Keep one HUD open. If you open another, the newest one drives the stage and both say so. "Usar este panel" takes it back.
+Keep one HUD open. If you open another, the first one keeps the stage and both say so. "Usar este panel" gives the stage to the new one, with the view it has at that moment. If the HUD that drives closes, another open HUD says so and waits for that button.
 
 "Revisar contenido" shows what was approved, read-only. "Abrir escenario" opens the stage in another tab.
 
