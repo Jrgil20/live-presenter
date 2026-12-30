@@ -2,21 +2,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  AssemblyAiAsrProvider,
-  type AssemblyAiRealtimeModel
-} from "../asr/assemblyai-asr-provider.js";
 import type { AsrLanguageHint, AsrProvider } from "../asr/asr-provider.js";
-import { DeepgramAsrProvider } from "../asr/deepgram-asr-provider.js";
-import {
-  SimulatedAsrProvider,
-  type SimulatedUtterance
-} from "../asr/simulated-asr-provider.js";
+import { createAsrProviderFromEnv } from "../asr/create-asr-provider-from-env.js";
 import { samplesForDurationMs } from "../audio/pcm.js";
 import type { AudioRole } from "../audio/streams.js";
 import { encodeWavPcm16Mono } from "../audio/wav.js";
 import type { Manifest } from "@live-presenter/contracts";
-import { createNodeAsrSocketFactory } from "../server/node-asr-socket.js";
 import { preflightWavBuffer, type WavPreflightReport } from "./preflight-wav.js";
 import { formatReplayEvidenceMarkdown } from "./replay-evidence.js";
 import {
@@ -29,8 +20,20 @@ import {
   type ReplayReport
 } from "./replay-harness.js";
 
+const VALID_CLI_PROVIDERS = new Set([
+  "simulated",
+  "scripted",
+  "assemblyai",
+  "deepgram",
+  "whisper",
+  "local-whisper",
+  "http-whisper",
+  "openai-whisper",
+  "runpod-whisper"
+]);
+
 interface CliArgs {
-  provider: "simulated" | "assemblyai" | "deepgram";
+  provider: string;
   model?: string;
   wavPaths: string[];
   manifestPath: string;
@@ -84,7 +87,7 @@ function parseArgs(argv: readonly string[]): CliArgs {
       args.allowWarnings = true;
       continue;
     }
-    if (flag === "--provider" && (next === "simulated" || next === "assemblyai" || next === "deepgram")) {
+    if (flag === "--provider" && next !== undefined && VALID_CLI_PROVIDERS.has(next)) {
       args.provider = next;
       index += 1;
       continue;
@@ -144,82 +147,14 @@ function parseArgs(argv: readonly string[]): CliArgs {
   return args;
 }
 
-function simulatedUtterancesForRole(role: AudioRole): SimulatedUtterance[] {
-  if (role === "mic_qa") {
-    return [
-      {
-        text: "¿Cuál es la latencia real?",
-        language: "es",
-        partials: []
-      },
-      {
-        text: "¿Cuánto cuesta el plan enterprise?",
-        language: "es",
-        partials: []
-      }
-    ];
-  }
-  return [
-    {
-      text: "ahora en el pipeline con cold-start, veamos los números",
-      language: "es-en",
-      partials: ["ahora en el pipeline", "ahora en el pipeline con cold-start, veamos los números"]
-    },
-    {
-      text: "aún no veamos los números",
-      language: "es",
-      partials: ["aún no veamos"]
-    },
-    {
-      text: "volver atrás",
-      language: "es",
-      partials: ["volver"]
-    }
-  ];
-}
-
 function createProviderFromEnv(args: CliArgs): { provider: AsrProvider; label: string } {
-  if (args.provider === "simulated") {
-    return {
-      label: "simulated",
-      provider: new SimulatedAsrProvider(simulatedUtterancesForRole(args.role))
-    };
-  }
-
-  if (args.provider === "assemblyai") {
-    const apiKey = process.env.ASSEMBLYAI_API_KEY;
-    if (apiKey === undefined || apiKey.trim().length === 0) {
-      throw new Error("ASSEMBLYAI_API_KEY environment variable is required for --provider assemblyai");
-    }
-    const speechModel: AssemblyAiRealtimeModel =
-      args.model === "assemblyai-stt-3-7-realtime-agent"
-        ? "assemblyai-stt-3-7-realtime-agent"
-        : "assemblyai-stt-3-7-realtime";
-    return {
-      label: `assemblyai:${speechModel}`,
-      provider: new AssemblyAiAsrProvider({
-        apiKey,
-        speechModel,
-        authMode: "header",
-        socketFactory: createNodeAsrSocketFactory()
-      })
-    };
-  }
-
-  const apiKey = process.env.DEEPGRAM_API_KEY;
-  if (apiKey === undefined || apiKey.trim().length === 0) {
-    throw new Error("DEEPGRAM_API_KEY environment variable is required for --provider deepgram");
-  }
-  const model = args.model ?? "nova-3";
-  return {
-    label: `deepgram:${model}`,
-    provider: new DeepgramAsrProvider({
-      apiKey,
-      model,
-      authMode: "header",
-      socketFactory: createNodeAsrSocketFactory()
-    })
-  };
+  return createAsrProviderFromEnv({
+    env: process.env,
+    providerOverride: args.provider,
+    ...(args.model === undefined ? {} : { modelOverride: args.model }),
+    role: args.role,
+    mode: "replay"
+  });
 }
 
 function formatPreflightConsole(entry: PreflightEntry): string {

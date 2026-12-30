@@ -61,9 +61,12 @@ export interface AnthropicTransportOptions {
 }
 
 export interface OpenAiCompatibleTransportOptions {
-  readonly apiKey: string;
+  /** Required when targeting default OpenAI; optional for custom RunPod/vLLM/local endpoints. */
+  readonly apiKey?: string;
   readonly model?: string;
   readonly baseUrl?: string;
+  /** Send `response_format: { type: "json_object" }` (default true). Set false for vLLM/SLM servers that reject it. */
+  readonly useJsonResponseFormat?: boolean;
   readonly fetchFn?: FetchLike;
 }
 
@@ -91,21 +94,64 @@ function isAbortError(error: unknown, signal?: AbortSignal): boolean {
   return error instanceof Error && error.name === "AbortError";
 }
 
+function extractFirstBalancedJsonObject(text: string): string | undefined {
+  const start = text.indexOf("{");
+  if (start === -1) {
+    return undefined;
+  }
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const ch = text[index];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === "\"") {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === "\"") {
+      inString = true;
+    } else if (ch === "{") {
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return text.slice(start, index + 1);
+      }
+    }
+  }
+  return undefined;
+}
+
 /**
- * Extracts a JSON value from direct JSON or Markdown-fenced model output.
- * Returns `null` on malformed text so callers fail safe to `HOLD`/`OFF_INVENTORY`.
+ * Extracts a JSON value from direct JSON, Markdown-fenced JSON, or reasoning-model
+ * output containing `<think>...</think>` blocks. Returns `null` on malformed text
+ * so callers fail safe to `HOLD`/`OFF_INVENTORY`.
  */
 export function extractJsonPayload(rawText: string): unknown {
-  const trimmed = rawText.trim();
-  if (trimmed.length === 0) {
+  const cleaned = rawText.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  if (cleaned.length === 0) {
     return null;
   }
-  const fenceMatch = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-  const candidate = fenceMatch?.[1]?.trim() ?? trimmed;
+  const fenceMatch = /```(?:json)?\s*([\s\S]*?)\s*```/i.exec(cleaned);
+  const candidate = fenceMatch?.[1]?.trim() ?? cleaned;
   try {
     return JSON.parse(candidate) as unknown;
   } catch {
-    return null;
+    const balanced = extractFirstBalancedJsonObject(candidate);
+    if (balanced === undefined) {
+      return null;
+    }
+    try {
+      return JSON.parse(balanced) as unknown;
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -168,37 +214,48 @@ export class AnthropicJsonTransport implements JsonCompletionTransport {
 
 /**
  * OpenAI-compatible Chat Completions JSON transport (`/chat/completions`).
- * Works with OpenAI, Groq, Together, Gemini OpenAI-compat, or local Ollama/vLLM.
+ * Works with OpenAI, Groq, Together, Gemini OpenAI-compat, RunPod Pods/Serverless,
+ * or local Ollama/vLLM.
  */
 export class OpenAiCompatibleJsonTransport implements JsonCompletionTransport {
-  private readonly apiKey: string;
+  private readonly apiKey: string | undefined;
   private readonly model: string;
   private readonly endpointUrl: string;
+  private readonly useJsonResponseFormat: boolean;
   private readonly fetchFn: FetchLike;
 
   constructor(options: OpenAiCompatibleTransportOptions) {
-    if (options.apiKey.trim().length === 0) {
+    const baseUrl = (options.baseUrl ?? DEFAULT_OPENAI_BASE_URL).trim().replace(/\/+$/, "");
+    if (baseUrl.length === 0) {
+      throw new Error("OpenAI-compatible baseUrl must not be empty");
+    }
+    const trimmedKey = options.apiKey?.trim();
+    const isDefaultOpenAi = baseUrl === DEFAULT_OPENAI_BASE_URL;
+    if (isDefaultOpenAi && (!trimmedKey || trimmedKey.length === 0)) {
       throw new Error("OpenAI-compatible apiKey must not be empty");
     }
-    this.apiKey = options.apiKey;
+    this.apiKey = trimmedKey && trimmedKey.length > 0 ? trimmedKey : undefined;
     this.model = options.model ?? DEFAULT_OPENAI_MODEL;
-    const baseUrl = (options.baseUrl ?? DEFAULT_OPENAI_BASE_URL).replace(/\/+$/, "");
     this.endpointUrl = `${baseUrl}/chat/completions`;
+    this.useJsonResponseFormat = options.useJsonResponseFormat ?? true;
     this.fetchFn = options.fetchFn ?? (globalThis.fetch as unknown as FetchLike);
   }
 
   async completeJson(request: JsonCompletionRequest): Promise<string> {
+    const headers: Record<string, string> = {
+      "content-type": "application/json"
+    };
+    if (this.apiKey !== undefined) {
+      headers.authorization = `Bearer ${this.apiKey}`;
+    }
     const response = await this.fetchFn(this.endpointUrl, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${this.apiKey}`
-      },
+      headers,
       body: JSON.stringify({
         model: this.model,
         max_tokens: request.maxTokens,
         temperature: 0,
-        response_format: { type: "json_object" },
+        ...(this.useJsonResponseFormat ? { response_format: { type: "json_object" } } : {}),
         messages: [
           { role: "system", content: request.systemPrompt },
           { role: "user", content: request.userPrompt }
@@ -370,8 +427,10 @@ export function createJsonTransportFromEnv(
 ): JsonCompletionTransport | undefined {
   const explicitProvider = env.ROUTER_PROVIDER?.trim().toLowerCase();
   const anthropicKey = env.ANTHROPIC_API_KEY?.trim();
-  const openAiKey = (env.ROUTER_API_KEY ?? env.OPENAI_API_KEY)?.trim();
+  const openAiKey = (env.ROUTER_API_KEY ?? env.RUNPOD_API_KEY ?? env.OPENAI_API_KEY)?.trim();
   const geminiKey = (env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY)?.trim();
+  const baseUrl = env.ROUTER_BASE_URL?.trim();
+  const useJsonResponseFormat = env.ROUTER_JSON_MODE?.trim().toLowerCase() !== "false";
 
   if (explicitProvider === "gemini" || explicitProvider === "google") {
     if (!geminiKey) {
@@ -382,7 +441,23 @@ export function createJsonTransportFromEnv(
     return new OpenAiCompatibleJsonTransport({
       apiKey: geminiKey,
       model: env.ROUTER_MODEL ?? DEFAULT_GEMINI_MODEL,
-      baseUrl: env.ROUTER_BASE_URL ?? DEFAULT_GEMINI_BASE_URL,
+      baseUrl: baseUrl && baseUrl.length > 0 ? baseUrl : DEFAULT_GEMINI_BASE_URL,
+      useJsonResponseFormat,
+      ...(fetchFn === undefined ? {} : { fetchFn })
+    });
+  }
+
+  if (explicitProvider === "runpod" || explicitProvider === "vllm") {
+    if (!baseUrl) {
+      throw new Error(
+        `ROUTER_BASE_URL is required when ROUTER_PROVIDER=${explicitProvider}`
+      );
+    }
+    return new OpenAiCompatibleJsonTransport({
+      ...(openAiKey ? { apiKey: openAiKey } : {}),
+      ...(env.ROUTER_MODEL ? { model: env.ROUTER_MODEL } : {}),
+      baseUrl,
+      useJsonResponseFormat,
       ...(fetchFn === undefined ? {} : { fetchFn })
     });
   }
@@ -394,7 +469,7 @@ export function createJsonTransportFromEnv(
     return new AnthropicJsonTransport({
       apiKey: anthropicKey,
       ...(env.ROUTER_MODEL ? { model: env.ROUTER_MODEL } : {}),
-      ...(env.ROUTER_BASE_URL ? { endpointUrl: env.ROUTER_BASE_URL } : {}),
+      ...(baseUrl ? { endpointUrl: baseUrl } : {}),
       ...(fetchFn === undefined ? {} : { fetchFn })
     });
   }
@@ -404,15 +479,18 @@ export function createJsonTransportFromEnv(
     explicitProvider === "openai" ||
     (explicitProvider === undefined && openAiKey)
   ) {
-    if (!openAiKey) {
+    const normalizedBase = baseUrl ? baseUrl.replace(/\/+$/, "") : DEFAULT_OPENAI_BASE_URL;
+    const isCustomBaseUrl = normalizedBase !== DEFAULT_OPENAI_BASE_URL;
+    if (!openAiKey && !isCustomBaseUrl) {
       throw new Error(
-        "ROUTER_API_KEY or OPENAI_API_KEY is required when ROUTER_PROVIDER=openai-compatible"
+        "ROUTER_API_KEY, RUNPOD_API_KEY or OPENAI_API_KEY is required when ROUTER_PROVIDER=openai-compatible"
       );
     }
     return new OpenAiCompatibleJsonTransport({
-      apiKey: openAiKey,
+      ...(openAiKey ? { apiKey: openAiKey } : {}),
       ...(env.ROUTER_MODEL ? { model: env.ROUTER_MODEL } : {}),
-      ...(env.ROUTER_BASE_URL ? { baseUrl: env.ROUTER_BASE_URL } : {}),
+      ...(baseUrl ? { baseUrl } : {}),
+      useJsonResponseFormat,
       ...(fetchFn === undefined ? {} : { fetchFn })
     });
   }

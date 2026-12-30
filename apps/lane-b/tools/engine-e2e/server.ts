@@ -7,10 +7,11 @@ import {
   type AsrLanguageHint,
   type AsrProvider
 } from "../../src/asr/asr-provider.js";
+import { HttpWhisperWindowTranscriber } from "../../src/asr/http-whisper-transcriber.js";
+import { LocalWhisperAsrProvider } from "../../src/asr/local-whisper-asr-provider.js";
 import { SimulatedAsrProvider, type SimulatedUtterance } from "../../src/asr/simulated-asr-provider.js";
 import { createCloudRouterProviderFromEnv } from "../../src/router/cloud-router-provider.js";
 import { createLaneBWsServer } from "../../src/server/lane-b-ws-server.js";
-import { WhisperPipelineProvider } from "./whisper-provider.js";
 
 const manifestPath = fileURLToPath(
   new URL("../../../../examples/manifest.example.json", import.meta.url)
@@ -40,9 +41,13 @@ const scriptedUtterances: SimulatedUtterance[] = [
 
 let provider: AsrProvider;
 if (mode === "whisper") {
-  provider = new WhisperPipelineProvider({
-    workerUrl: process.env.WHISPER_URL ?? "http://127.0.0.1:8790/transcribe",
-    log: (line) => console.log(line)
+  provider = new LocalWhisperAsrProvider({
+    transcriber: new HttpWhisperWindowTranscriber({
+      endpointUrl: process.env.WHISPER_URL ?? "http://127.0.0.1:8790/transcribe",
+      timeoutMs: 30_000
+    }),
+    emitPartials: false,
+    idleFlushMs: 360
   });
 } else if (mode === "scripted") {
   provider = new SimulatedAsrProvider(scriptedUtterances);

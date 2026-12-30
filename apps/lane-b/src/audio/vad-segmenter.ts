@@ -26,6 +26,10 @@ export interface VadSegmenterOptions {
   readonly maxSegmentMs?: number;
   readonly rmsThreshold?: number;
   readonly role?: AudioRole;
+  /** Number of silent frames kept before speech onset to protect leading consonants (0..10). */
+  readonly preRollFrames?: number;
+  /** Preserve brief low-energy gaps (< silenceTimeoutMs) inside speech so stop consonants are not dropped. */
+  readonly preserveIntraSpeechSilence?: boolean;
 }
 
 export interface SpeechWindow {
@@ -79,6 +83,8 @@ export class VadSegmenter {
   readonly silenceTimeoutMs: number;
   readonly maxSegmentMs: number;
   readonly rmsThreshold: number;
+  readonly preRollFrames: number;
+  readonly preserveIntraSpeechSilence: boolean;
 
   private readonly role: AudioRole | undefined;
   private readonly assembler: PcmFrameAssembler;
@@ -95,6 +101,8 @@ export class VadSegmenter {
   private lastWindowStart = -1;
   private lastWindowEnd = -1;
   private currentWindows: SpeechWindow[] = [];
+  private preRollBuffer: Int16Array[] = [];
+  private pendingSilenceFrames: Int16Array[] = [];
 
   constructor(options: VadSegmenterOptions = {}) {
     this.frameMs = options.frameMs ?? DEFAULT_VAD_FRAME_MS;
@@ -103,12 +111,17 @@ export class VadSegmenter {
     this.silenceTimeoutMs = options.silenceTimeoutMs ?? DEFAULT_VAD_SILENCE_TIMEOUT_MS;
     this.maxSegmentMs = options.maxSegmentMs ?? DEFAULT_VAD_MAX_SEGMENT_MS;
     this.rmsThreshold = options.rmsThreshold ?? DEFAULT_VAD_RMS_THRESHOLD;
+    this.preRollFrames = options.preRollFrames ?? 0;
+    this.preserveIntraSpeechSilence = options.preserveIntraSpeechSilence ?? false;
     this.role = options.role;
 
     assertPositiveFinite(this.frameMs, "frameMs");
     assertPositiveFinite(this.windowMs, "windowMs");
     assertPositiveFinite(this.maxSegmentMs, "maxSegmentMs");
     assertPositiveFinite(this.silenceTimeoutMs, "silenceTimeoutMs");
+    if (!Number.isInteger(this.preRollFrames) || this.preRollFrames < 0 || this.preRollFrames > 10) {
+      throw new RangeError("preRollFrames must be an integer within [0, 10]");
+    }
     if (this.overlapMs < 0 || this.overlapMs >= this.windowMs) {
       throw new RangeError("overlapMs must be >= 0 and smaller than windowMs");
     }
@@ -141,6 +154,16 @@ export class VadSegmenter {
     this.segmentBuffer = new Int16Array(this.maxSegmentSamples);
   }
 
+  get isInSpeech(): boolean {
+    return this.inSpeech;
+  }
+
+  getActiveSegmentSamples(): Int16Array {
+    return this.inSpeech && this.segmentSamples > 0
+      ? this.segmentBuffer.slice(0, this.segmentSamples)
+      : new Int16Array(0);
+  }
+
   pushSamples(chunk: Int16Array): VadOutput {
     const output = createEmptyOutput();
     if (chunk.length === 0) {
@@ -160,6 +183,8 @@ export class VadSegmenter {
       this.processFrame(remainder, output);
     }
     this.finalizeSegment(output);
+    this.preRollBuffer = [];
+    this.pendingSilenceFrames = [];
     return output;
   }
 
@@ -172,6 +197,8 @@ export class VadSegmenter {
     this.lastWindowStart = -1;
     this.lastWindowEnd = -1;
     this.currentWindows = [];
+    this.preRollBuffer = [];
+    this.pendingSilenceFrames = [];
   }
 
   private processFrame(frame: Int16Array, output: VadOutput): void {
@@ -180,19 +207,41 @@ export class VadSegmenter {
     if (voiced) {
       output.listeningEvents.push({ type: "LISTENING", rms_level: rms });
       this.silenceSamples = 0;
-      this.appendVoicedFrame(frame, output);
+      if (!this.inSpeech) {
+        this.beginSegment();
+        const preRoll = this.preRollBuffer.splice(0);
+        for (const preFrame of preRoll) {
+          this.appendFrameToSegment(preFrame, output);
+        }
+      } else if (this.pendingSilenceFrames.length > 0) {
+        const bridged = this.pendingSilenceFrames.splice(0);
+        for (const silenceFrame of bridged) {
+          this.appendFrameToSegment(silenceFrame, output);
+        }
+      }
+      this.appendFrameToSegment(frame, output);
       return;
     }
     if (!this.inSpeech) {
+      if (this.preRollFrames > 0) {
+        this.preRollBuffer.push(frame.slice());
+        if (this.preRollBuffer.length > this.preRollFrames) {
+          this.preRollBuffer.shift();
+        }
+      }
       return;
     }
     this.silenceSamples += frame.length;
+    if (this.preserveIntraSpeechSilence) {
+      this.pendingSilenceFrames.push(frame.slice());
+    }
     if (this.silenceSamples >= this.silenceTimeoutSamples) {
+      this.pendingSilenceFrames = [];
       this.finalizeSegment(output);
     }
   }
 
-  private appendVoicedFrame(frame: Int16Array, output: VadOutput): void {
+  private appendFrameToSegment(frame: Int16Array, output: VadOutput): void {
     if (!this.inSpeech) {
       this.beginSegment();
     }
@@ -213,6 +262,7 @@ export class VadSegmenter {
     this.lastWindowStart = -1;
     this.lastWindowEnd = -1;
     this.currentWindows = [];
+    this.pendingSilenceFrames = [];
   }
 
   private emitReadyWindows(output: VadOutput): void {
@@ -264,5 +314,7 @@ export class VadSegmenter {
     this.lastWindowStart = -1;
     this.lastWindowEnd = -1;
     this.currentWindows = [];
+    this.preRollBuffer = [];
+    this.pendingSilenceFrames = [];
   }
 }

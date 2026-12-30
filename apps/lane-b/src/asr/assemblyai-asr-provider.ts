@@ -61,6 +61,8 @@ function getCloseCode(event: unknown): number | undefined {
  * `keyterms_prompt` (both are supported together on streaming).
  */
 export class AssemblyAiAsrProvider implements AsrProvider {
+  readonly audioInputMode = "raw-pcm" as const;
+
   private readonly apiKey: string;
   private readonly speechModel: AssemblyAiRealtimeModel;
   private readonly mode: AssemblyAiTurnMode;
