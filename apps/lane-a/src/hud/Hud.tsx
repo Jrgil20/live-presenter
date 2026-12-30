@@ -1,14 +1,15 @@
-import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { Manifest, ManifestNode, ManifestStep } from "@live-presenter/contracts";
 import { ArrowRight, Check, LayoutTemplate, Mic, MicOff, Pin, Undo2, Wifi, WifiOff, X } from "lucide-react";
 import { QaCardContent, StepContent } from "../inventory/content";
 import { COUNTDOWN_MS } from "../live/proposals";
 import type { HudActions, Intent, LinkStatus, Mode, Proposal, Session, TranscriptSegment } from "../types";
+import { TemplatePickerLoader } from "./TemplatePickerLoader";
 import "./hud.css";
 
-const TemplatePicker = lazy(() => import("./TemplatePicker"));
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
 const VOICE_LOST_TEXT = "Se perdió la conexión de voz. El teclado sigue funcionando.";
+const VOICE_FAILED_TEXT = "No se pudo conectar con la voz. El teclado sigue funcionando.";
 
 export interface HudProps {
   manifest: Manifest;
@@ -113,8 +114,26 @@ function describe(proposal: Proposal, manifest: Manifest): string {
   return `Revelar ${step ? stepName(step) : `paso ${i.stepIndex + 1}`}`;
 }
 
+/**
+ * Text to announce when a voice link drops or fails to open. Null while offline without having tried, which is normal
+ * without Lane B. It stays unchanged through the retries, so a screen reader hears it once per loss.
+ */
+function useVoiceAlert(link: LinkStatus): string | null {
+  const [alert, setAlert] = useState<string | null>(null);
+  const previous = useRef(link);
+  useEffect(() => {
+    const from = previous.current;
+    previous.current = link;
+    if (link === "online") setAlert(null);
+    else if (link === "offline" && from !== "offline")
+      setAlert((current) => current ?? (from === "online" ? VOICE_LOST_TEXT : VOICE_FAILED_TEXT));
+  }, [link]);
+  return alert;
+}
+
 export function Hud({ manifest, session, proposal, mode, segments, listening, link, notice, templateId, scenarios, actions }: HudProps) {
   const [picking, setPicking] = useState(false);
+  const voiceAlert = useVoiceAlert(link);
   const { view, history } = session;
   const [announcement, setAnnouncement] = useState("");
   const lastProposalId = useRef<string | null>(null);
@@ -172,7 +191,7 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
         </span>
         <p role="status" className="notice" title={notice ?? undefined}>{notice}</p>
       </header>
-      {link === "offline" && <p className="sr-only" role="alert">{VOICE_LOST_TEXT}</p>}
+      {voiceAlert && <p className="sr-only" role="alert">{voiceAlert}</p>}
       <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
 
       <main className="hud-main">
@@ -324,7 +343,8 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
             <p className="muted">Guiado: el siguiente punto avanza solo tras una cuenta atrás de 400 ms que puedes cancelar.</p>
             <h2 className="rehearsal">Ensayo</h2>
             <div className="row">
-              <button type="button" className="secondary" onClick={() => setPicking(true)}>
+              {/* The dialog gives focus back to where it was: here for the keyboard, nowhere after a click. */}
+              <button type="button" className="secondary" aria-haspopup="dialog" onClick={press(() => setPicking(true))}>
                 <LayoutTemplate {...ICON} /> Plantillas
               </button>
               {scenarios.map((s) => (
@@ -336,11 +356,7 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
           </section>
         </div>
       </main>
-      {picking && (
-        <Suspense fallback={null}>
-          <TemplatePicker current={templateId} choose={actions.setTemplate} close={() => setPicking(false)} />
-        </Suspense>
-      )}
+      {picking && <TemplatePickerLoader current={templateId} choose={actions.setTemplate} close={() => setPicking(false)} />}
     </div>
   );
 }

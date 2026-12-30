@@ -7,7 +7,7 @@
 ## Current verified state
 
 - Both lane slices remain implemented on `main`; contract `0.3.0` stays frozen/additive (`R-SC-02`, `R-SC-04`).
-- Verification baseline: `python3 scripts/check_contracts.py`, `pnpm -r typecheck`, `pnpm -r test` (contracts 2 + Lane A 308 + Lane B 99 = 409 tests), `pnpm --filter @live-presenter/lane-a build` (non-blocking chunk-size warning only), and `pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/2026-12-16-i1-automated-verification.json` (4/4 checks).
+- Verification baseline: `python3 scripts/check_contracts.py`, `pnpm -r typecheck`, `pnpm -r test` (contracts 2 + Lane A 323 + Lane B 99 = 424 tests), `pnpm --filter @live-presenter/lane-a build` (non-blocking chunk-size warning only), and `pnpm --filter @live-presenter/lane-b verify-i1 -- --out evidence/2026-12-16-i1-automated-verification.json` (4/4 checks).
 - Working contract **`0.3.0`** (`ADR-0008` / `D-08`): optional zero-based `candidate_step_index` in `ANTICIPATING` for private remote `REVEAL_STEP` proposals; node-only jump shape from `0.2.0` unchanged; remote `mic_qa` card proposals deferred to a separate proposal.
 - Shared types and whitelist live in `@live-presenter/contracts` (`packages/contracts/`).
 - Automated I1 loopback evidence (`apps/lane-b/evidence/2026-12-16-i1-automated-verification.json`) covers HUD state sync, `/trace` order, `HOLD` abstention, immediate undo and 8–10 s blacklist (contract `0.3.0`). Browser/display rehearsal and human I3 pilot sign-off remain pending.
@@ -25,6 +25,8 @@
 - Lane B raw-PCM `/ws/session` audio fix & RunPod-ready adapters (2026-12-29): `AudioAsrPipeline` forwards gapless raw PCM16 (`audioInputMode = "raw-pcm"`) to streaming cloud ASR and `LocalWhisperAsrProvider` while keeping VAD for `LISTENING` pulses; `VadSegmenter` supports `preRollFrames` and `preserveIntraSpeechSilence`; `LocalWhisperAsrProvider` finalizes full utterances with optional `emitPartials: false` and `idleFlushMs`; added zero-dependency `OpenAiWhisperTranscriber` (`/audio/transcriptions`), centralized `createAsrProviderFromEnv` (`scripted`, `whisper`, `openai-whisper`, `runpod-whisper`), `ROUTER_PROVIDER=runpod|vllm` + `ROUTER_JSON_MODE=false` + `<think>` stripping, bounded server context (`8` sentences), `/ws/session` disconnect audio flush, and `QA_ASR_ENABLED=1` wiring (`apps/lane-b/test/runpod-and-raw-audio.test.ts`).
 - Live RunPod smoke test of those adapters (2026-12-29): three takes through `runpod-whisper` and six router utterances through `ROUTER_PROVIDER=vllm`. `faster-whisper-small` hallucinated on some segments and `Qwen2.5-3B-Instruct` was unreliable for routing, so evaluate other models before relying on either. Still not exercised live: the keyed RunPod queue gateway and `/ws/session` with live ASR.
 - Closing documentation: README/STATUS/docs/02/docs/05/docs/06/docs/10/docs/11/ADR/spec/handoff updates and AI usage reports under [`ai-usage/`](../../ai-usage/INDEX.md). Code-splitting reviewed: `World` is already lazy; templates stay synchronous for pre-mount (`R-UI-06`), warning left non-blocking.
+
+- Lane A usability pass (2026-12-29): landing page at `/`, stage waiting state, template list loading/failure feedback, voice alert only on a real loss or failed connection, sticky approval bar, favicon, and HUD focus/overflow fixes. No contract or Lane B change ([report](../../ai-usage/2026-12-29-lane-a-usability-flows.md)).
 
 ## Decisions needed from humans (do not invent)
 
