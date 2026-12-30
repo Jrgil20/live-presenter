@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { Manifest, ManifestNode, ManifestStep } from "@live-presenter/contracts";
-import { ArrowRight, Check, LayoutTemplate, Mic, MicOff, Pin, Undo2, Wifi, WifiOff, X } from "lucide-react";
+import { ArrowRight, Check, ExternalLink, Eye, Keyboard, LayoutTemplate, Mic, MicOff, Pin, Undo2, Wifi, WifiOff, X } from "lucide-react";
 import { QaCardContent, StepContent } from "../inventory/content";
+import { ContentReview } from "../inventory/ContentReview";
+import { stepTypeLabel } from "../inventory/labels";
 import { COUNTDOWN_MS } from "../live/proposals";
-import type { HudActions, Intent, LinkStatus, Mode, Proposal, Session, TranscriptSegment } from "../types";
+import type { HudActions, HudControl, Intent, LinkStatus, Mode, Notice, Proposal, Session, TranscriptSegment } from "../types";
 import { TemplatePickerLoader } from "./TemplatePickerLoader";
+import { useKeepFocus, useWindowFocus } from "./focus";
 import "./hud.css";
 
 const ICON = { size: 16, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -20,7 +23,8 @@ export interface HudProps {
   listening: boolean;
   link: LinkStatus;
   /** Last rejected or ignored input, in Spanish. */
-  notice: string | null;
+  notice: Notice | null;
+  control?: HudControl;
   templateId: string | null;
   scenarios: { id: string; label: string }[];
   actions: HudActions;
@@ -38,7 +42,7 @@ function stepName(step: ManifestStep): string {
     const v = p[key];
     if (typeof v === "string") return v;
   }
-  return step.component_type === "code_block" ? "Bloque de código" : step.step_id;
+  return stepTypeLabel(step);
 }
 
 /** Splits text into plain and highlighted runs; phrases match case-insensitively and overlaps merge. */
@@ -68,10 +72,13 @@ function highlight(text: string, phrases: string[]): ReactNode[] {
 }
 
 /** Enter accepts proposals, so a pointer-clicked control must not keep focus; keyboard activation (detail 0) keeps it. */
-const press = (fn: () => void) => (e: MouseEvent<HTMLElement>) => {
-  fn();
+const press = (fn: () => void, disabled = false) => (e: MouseEvent<HTMLElement>) => {
+  if (!disabled) fn();
   if (e.detail > 0) e.currentTarget.blur();
 };
+
+/** Not `disabled`: that would drop keyboard focus as soon as the action runs out. The handler does nothing instead. */
+const inert = (disabled: boolean) => (disabled ? { "aria-disabled": true as const } : {});
 
 const Kbd = ({ children }: { children: string }) => <kbd>{children}</kbd>;
 
@@ -131,8 +138,12 @@ function useVoiceAlert(link: LinkStatus): string | null {
   return alert;
 }
 
-export function Hud({ manifest, session, proposal, mode, segments, listening, link, notice, templateId, scenarios, actions }: HudProps) {
+export function Hud({ manifest, session, proposal, mode, segments, listening, link, notice, control = "sole", templateId, scenarios, actions }: HudProps) {
   const [picking, setPicking] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const templatesButton = useRef<HTMLButtonElement>(null);
+  useKeepFocus(templatesButton);
+  const hearsKeys = useWindowFocus();
   const voiceAlert = useVoiceAlert(link);
   const { view, history } = session;
   const [announcement, setAnnouncement] = useState("");
@@ -153,12 +164,14 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
     lastHistoryLength.current = history.length;
   }, [history.length, currentTitle]);
 
-  const send = (intent: Intent) => press(() => actions.intent(intent));
+  const send = (intent: Intent, disabled = false) => press(() => actions.intent(intent), disabled);
   const node: ManifestNode | undefined = manifest.nodes.find((n) => n.topic_id === view.nodeId);
   const steps = node?.steps ?? [];
   const cardOpen = view.qaId !== null;
   const openCard = manifest.qa_bank.find((c) => c.qa_id === view.qaId);
   const nextIndex = view.stepIndex + 1;
+  const noNext = cardOpen || nextIndex >= steps.length;
+  const noUndo = history.length === 0;
   const proposedNode = proposal?.intent.type === "goto" ? proposal.intent.nodeId : null;
   const proposedCard = proposal?.intent.type === "show_qa" ? proposal.intent.qaId : null;
   const actionLabel = proposal ? describe(proposal, manifest) : null;
@@ -178,6 +191,7 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
   const remaining = proposal?.countdownEndsAt != null ? Math.min(COUNTDOWN_MS, Math.max(0, proposal.countdownEndsAt - Date.now())) : null;
 
   return (
+    <>
     <div className="hud">
       <header className="hud-status">
         <h1>Panel del ponente</h1>
@@ -189,14 +203,33 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
           {link === "offline" ? <WifiOff {...ICON} /> : <Wifi {...ICON} />}
           {LINK_TEXT[link]}
         </span>
-        <p role="status" className="notice" title={notice ?? undefined}>{notice}</p>
+        {/* Not announced: it only matters to someone looking at the panel while typing in another window. */}
+        {!hearsKeys && (
+          <span className="hud-pill hud-keys">
+            <Keyboard {...ICON} /> Teclado en otra ventana. Haz clic aquí para usarlo.
+          </span>
+        )}
+        {/* Keyed inside a stable region, so the same text is announced again when it happens again. */}
+        <p role="status" className="notice" title={notice?.text}>{notice && <span key={notice.id}>{notice.text}</span>}</p>
+        {control !== "sole" && (
+          <div className="hud-control">
+            <p key={control} role="alert">
+              {control === "shared"
+                ? "Hay otro panel abierto en este navegador. El escenario sigue a este; cierra el otro."
+                : "Otro panel tomó el control. Lo que hagas aquí no llega al escenario."}
+            </p>
+            {control === "displaced" && (
+              <button type="button" onClick={press(() => actions.takeControl())}>Usar este panel</button>
+            )}
+          </div>
+        )}
       </header>
       {voiceAlert && <p className="sr-only" role="alert">{voiceAlert}</p>}
       <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
 
       <main className="hud-main">
         <div className="col">
-          <section className="now" aria-labelledby="h-now">
+          <section className="now" tabIndex={-1} aria-labelledby="h-now">
             <h2 id="h-now">Ahora: {node?.title}</h2>
             <ol aria-label="Pasos" className="steps">
               {steps.map((s, i) => {
@@ -204,7 +237,7 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
                 return (
                   <li key={s.step_id} data-state={state}>
                     {state === "Pendiente" ? (
-                      <button type="button" disabled={cardOpen} onClick={send({ type: "reveal", nodeId: view.nodeId, stepIndex: i })}>
+                      <button type="button" {...inert(cardOpen)} onClick={send({ type: "reveal", nodeId: view.nodeId, stepIndex: i }, cardOpen)}>
                         <span className="tag">{state}</span> {stepName(s)}
                       </button>
                     ) : (
@@ -218,8 +251,8 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
               <button
                 type="button"
                 aria-keyshortcuts="ArrowRight"
-                disabled={cardOpen || nextIndex >= steps.length}
-                onClick={send({ type: "reveal", nodeId: view.nodeId, stepIndex: nextIndex })}
+                {...inert(noNext)}
+                onClick={send({ type: "reveal", nodeId: view.nodeId, stepIndex: nextIndex }, noNext)}
               >
                 <ArrowRight {...ICON} /> Siguiente <Kbd>→</Kbd>
               </button>
@@ -232,7 +265,7 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
             {openCard && <div className="open-card"><QaCardContent card={openCard} /></div>}
           </section>
 
-          <section className="proposal" data-empty={!proposal ? "true" : undefined} aria-labelledby="h-prop">
+          <section className="proposal" tabIndex={-1} data-empty={!proposal ? "true" : undefined} aria-labelledby="h-prop">
             <h2 id="h-prop">Sugerencia</h2>
             {!proposal ? (
               <p className="muted">Sin sugerencias</p>
@@ -264,7 +297,7 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
           </section>
 
           <div className="row controls" role="group" aria-label="Deshacer y fijar">
-            <button type="button" className="undo" aria-keyshortcuts="Z Backspace" disabled={history.length === 0} onClick={send({ type: "undo" })}>
+            <button type="button" className="undo" aria-keyshortcuts="Z Backspace" {...inert(noUndo)} onClick={send({ type: "undo" }, noUndo)}>
               <Undo2 {...ICON} /> Deshacer <Kbd>Z</Kbd>
             </button>
             <button type="button" aria-pressed={view.pinned} aria-keyshortcuts="P" onClick={send({ type: "toggle_pin" })}>
@@ -294,9 +327,9 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
                     data-state={state ?? undefined}
                     aria-current={active ? "true" : undefined}
                     aria-keyshortcuts={String(i + 1)}
-                    disabled={active && !cardOpen}
+                    {...inert(active && !cardOpen)}
                     style={{ left: `${p.x}%`, top: `${p.y}%` }}
-                    onClick={send({ type: "goto", nodeId: n.topic_id })}
+                    onClick={send({ type: "goto", nodeId: n.topic_id }, active && !cardOpen)}
                   >
                     <kbd>{i + 1}</kbd> {n.title}
                     <span className="tag-slot">{state && <span className="tag">{state}</span>}</span>
@@ -308,14 +341,15 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
 
           <section className="cards" aria-labelledby="h-cards">
             <h2 id="h-cards">Tarjetas</h2>
-            <div className="row" role="group" aria-label="Tarjetas">
+            {/* `aria-keyshortcuts` cannot express one key after another: "Q 1" would mean Q or 1. */}
+            <p id="h-cards-keys" className="sr-only">Con el teclado: pulsa Q y luego el número de la tarjeta.</p>
+            <div className="row" role="group" aria-label="Tarjetas" aria-describedby="h-cards-keys">
               {manifest.qa_bank.map((c, i) => (
                 <button
                   key={c.qa_id}
                   type="button"
                   data-state={c.qa_id === proposedCard ? "Sugerida" : undefined}
                   aria-pressed={c.qa_id === view.qaId}
-                  aria-keyshortcuts={`Q ${i + 1}`}
                   onClick={send({ type: "show_qa", qaId: c.qa_id })}
                 >
                   <kbd>Q{i + 1}</kbd> {c.card_payload.title}
@@ -344,9 +378,15 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
             <h2 className="rehearsal">Ensayo</h2>
             <div className="row">
               {/* The dialog gives focus back to where it was: here for the keyboard, nowhere after a click. */}
-              <button type="button" className="secondary" aria-haspopup="dialog" onClick={press(() => setPicking(true))}>
+              <button ref={templatesButton} type="button" className="secondary" aria-haspopup="dialog" onClick={press(() => setPicking(true))}>
                 <LayoutTemplate {...ICON} /> Plantillas
               </button>
+              <button type="button" className="secondary" aria-haspopup="dialog" onClick={press(() => setReviewing(true))}>
+                <Eye {...ICON} /> Revisar contenido
+              </button>
+              <a className="link-button secondary" href="/stage/" target="_blank" rel="noopener" onClick={press(() => {})}>
+                <ExternalLink {...ICON} /> Abrir escenario<span className="sr-only"> (otra pestaña)</span>
+              </a>
               {scenarios.map((s) => (
                 <button key={s.id} type="button" className="secondary" onClick={press(() => actions.simulate(s.id))}>
                   {s.label}
@@ -358,5 +398,8 @@ export function Hud({ manifest, session, proposal, mode, segments, listening, li
       </main>
       {picking && <TemplatePickerLoader current={templateId} choose={actions.setTemplate} close={() => setPicking(false)} />}
     </div>
+    {/* Outside `.hud`, so the content looks as it did in the approval screen. */}
+    {reviewing && <ContentReview manifest={manifest} close={() => setReviewing(false)} />}
+    </>
   );
 }

@@ -5,12 +5,22 @@ export const TRANSITION_MS = 450;
 export const COOLDOWN_MS = 1_200;
 export const BLACKLIST_MS = 9_000;
 
-/** `restored` is a saved view that already passed validation. */
-export function createSession(firstNodeId: string, now: number, restored?: ConfirmedView | null): Session {
+/** `restored` and `history` were saved together and already passed validation. */
+export function createSession(
+  firstNodeId: string,
+  now: number,
+  restored?: ConfirmedView | null,
+  history: ViewSnapshot[] = []
+): Session {
   const view: ConfirmedView = restored
     ? { ...restored, stateVersion: Math.max(now, restored.stateVersion + 1), undoNodeId: null }
     : { stateVersion: now, nodeId: firstNodeId, stepIndex: 0, qaId: null, pinned: false, undoNodeId: null };
-  return { view, history: [], blacklist: null, cooldownUntil: 0, trace: [] };
+  return { view, history: restored ? history : [], blacklist: null, cooldownUntil: 0, trace: [] };
+}
+
+/** Same content under a newer version, so the stage prefers it over what another HUD sent. */
+export function renewVersion(session: Session, now: number): Session {
+  return { ...session, view: { ...session.view, stateVersion: Math.max(now, session.view.stateVersion + 1) } };
 }
 
 const snap = (v: ConfirmedView): ViewSnapshot => ({ nodeId: v.nodeId, stepIndex: v.stepIndex, qaId: v.qaId });

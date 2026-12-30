@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { whitelist } from "../manifest";
 import type { ConfirmedView } from "../types";
-import { loadTemplateId, loadView, openHudChannel, openStageChannel, saveTemplateId, saveView } from "./window-sync";
+import { loadHistory, loadTemplateId, loadView, openHudChannel, openStageChannel, saveTemplateId, saveView } from "./window-sync";
 
 const view = (over: Partial<ConfirmedView> = {}): ConfirmedView => ({
   stateVersion: 10, nodeId: "node_arch", stepIndex: 1, qaId: null, pinned: false, undoNodeId: null, ...over
@@ -131,6 +131,21 @@ describe("channel", () => {
     await tick();
     expect(s.views).toEqual([view({ qaId: "qa_latency", undoNodeId: "node_intro", pinned: true })]);
   });
+  it("sends nothing while another HUD drives the stage", async () => {
+    let drives = false;
+    const h = openHudChannel(() => drives);
+    closers.push(() => h.close());
+    const s = stage();
+    h.publishTemplate("lima");
+    h.publishView(view());
+    h.publishPulse(1);
+    await tick();
+    expect([s.views, s.pulses, s.templates]).toEqual([[], [], []]);
+    drives = true;
+    const late = stage();
+    await tick();
+    expect(late.views).toEqual([view()]);
+  });
   it("close stops delivery", async () => {
     const h = hud();
     const received: ConfirmedView[] = [];
@@ -163,5 +178,32 @@ describe("saved view", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("denied"); });
     expect(() => saveView("p1", view())).not.toThrow();
     expect(loadView("p1", whitelist)).toBeNull();
+  });
+});
+
+describe("saved history", () => {
+  const entry = { nodeId: "node_intro", stepIndex: 1, qaId: null };
+  const store = (history: unknown) =>
+    sessionStorage.setItem("live-presenter:view:p1", JSON.stringify({ ...view(), history }));
+
+  it("round-trips with the view, per presentation", () => {
+    saveView("p1", view(), [entry, { ...entry, qaId: "qa_latency" }]);
+    expect(loadHistory("p1", whitelist)).toEqual([entry, { ...entry, qaId: "qa_latency" }]);
+    expect(loadView("p1", whitelist)).toEqual(view());
+    expect(loadHistory("p2", whitelist)).toEqual([]);
+  });
+  it("is dropped whole when any entry is malformed or outside the manifest (R-CI-03)", () => {
+    for (const bad of [null, "x", { ...entry, nodeId: "node_nope" }, { ...entry, stepIndex: 9 }, { ...entry, qaId: "qa_nope" }, { nodeId: "node_intro" }]) {
+      store([entry, bad]);
+      expect(loadHistory("p1", whitelist)).toEqual([]);
+    }
+    store("nope");
+    expect(loadHistory("p1", whitelist)).toEqual([]);
+    sessionStorage.setItem("live-presenter:view:p1", "{nope");
+    expect(loadHistory("p1", whitelist)).toEqual([]);
+  });
+  it("keeps only the fields of a snapshot", () => {
+    store([{ ...entry, transcript: "secret" }]);
+    expect(loadHistory("p1", whitelist)).toEqual([entry]);
   });
 });

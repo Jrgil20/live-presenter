@@ -39,4 +39,23 @@ describe("TemplatePickerLoader", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
     expect(close).toHaveBeenCalledOnce();
   });
+
+  it("retries a failed download from the message, or by opening the list again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let online = false;
+    vi.doMock("./TemplatePicker", () => {
+      if (!online) throw new Error("offline");
+      return { default: () => <p>LISTA</p> };
+    });
+    const { TemplatePickerLoader } = await import("./TemplatePickerLoader");
+    const ui = <TemplatePickerLoader current={null} choose={vi.fn()} close={vi.fn()} />;
+    const { unmount } = render(ui);
+    fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
+    expect(screen.getByRole("status").textContent).toBe("Cargando plantillas…");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    unmount();
+    online = true;
+    render(ui);
+    expect(await screen.findByText("LISTA")).toBeTruthy();
+  });
 });

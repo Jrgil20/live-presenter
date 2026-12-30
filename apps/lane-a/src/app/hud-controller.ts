@@ -1,17 +1,19 @@
 import type { Manifest, StateTransitionEvent, Whitelist, WsEvent } from "@live-presenter/contracts";
 import type { KeyCommand } from "../core/keyboard";
-import { applyIntent, createSession, toActiveStateSync } from "../core/session";
-import { loadTemplateId, loadView, saveTemplateId, saveView, type HudChannel } from "../core/window-sync";
-import { interpret, mergeSegment } from "../live/inbound";
+import { applyIntent, createSession, renewVersion, toActiveStateSync } from "../core/session";
+import { loadHistory, loadTemplateId, loadView, saveTemplateId, saveView, type HudChannel } from "../core/window-sync";
+import { interpret, mergeSegment, type IgnoredEventType } from "../live/inbound";
 import type { LaneBLink } from "../live/link";
 import { acceptProposal, propose } from "../live/proposals";
 import { runScenario, scenarios, type SimulatedAction } from "../live/simulator";
 import { isTemplateId } from "../templates/ids";
 import type {
   HudActions,
+  HudControl,
   Intent,
   LinkStatus,
   Mode,
+  Notice,
   ProposableIntent,
   Proposal,
   RejectReason,
@@ -21,6 +23,8 @@ import type {
 
 /** With no LISTENING event for this long, the speaker is considered silent. */
 const SILENCE_MS = 400;
+/** Long enough to read one sentence twice; after that the notice no longer describes what is on screen. */
+export const NOTICE_MS = 8_000;
 
 const REJECTIONS: Record<RejectReason, string> = {
   not_whitelisted: "Ese contenido no está en el inventario aprobado.",
@@ -30,6 +34,16 @@ const REJECTIONS: Record<RejectReason, string> = {
   nothing_to_undo: "No hay nada que deshacer."
 };
 
+const IGNORED_EVENTS: Record<IgnoredEventType, string> = {
+  GOTO_NODE: "cambiar de tema",
+  FORCE_GOTO: "forzar un cambio de tema",
+  REVEAL_STEP: "mostrar un paso",
+  SHOW_QA_CARD: "mostrar una tarjeta",
+  DISMISS_QA: "cerrar la tarjeta",
+  PIN_NODE: "fijar el tema",
+  ACTIVE_STATE_SYNC: "cambiar el estado de la presentación"
+};
+
 export interface HudState {
   session: Session;
   proposal: Proposal | null;
@@ -37,7 +51,8 @@ export interface HudState {
   segments: TranscriptSegment[];
   listening: boolean;
   link: LinkStatus;
-  notice: string | null;
+  notice: Notice | null;
+  control: HudControl;
   /** Null until the speaker picks one; the stage then uses its default. */
   templateId: string | null;
 }
@@ -49,6 +64,7 @@ export interface HudController {
   key(command: KeyCommand): void;
   receive(event: WsEvent): void;
   setLink(status: LinkStatus): void;
+  setControl(control: HudControl): void;
   /** Publishes the current view again. */
   resync(): void;
   close(): void;
@@ -62,6 +78,8 @@ export interface HudControllerOptions {
   sendSync: LaneBLink["send"] | null;
   /** Optional Lane B `/trace` sink; absent in local-only tests/modes. */
   sendTrace?: LaneBLink["sendTrace"] | null;
+  /** Tells the other HUD windows that this one drives the stage from now on. */
+  claimControl?: () => void;
 }
 
 export function createHudController({
@@ -69,7 +87,8 @@ export function createHudController({
   whitelist,
   channel,
   sendSync,
-  sendTrace
+  sendTrace,
+  claimControl
 }: HudControllerOptions): HudController {
   const presentationId = manifest.meta.presentation_id;
   const firstNode = manifest.nodes[0];
@@ -78,18 +97,26 @@ export function createHudController({
   const initialTemplateId = storedTemplateId !== null && isTemplateId(storedTemplateId) ? storedTemplateId : null;
 
   let state: HudState = {
-    session: createSession(firstNode.topic_id, Date.now(), loadView(presentationId, whitelist)),
+    session: createSession(
+      firstNode.topic_id,
+      Date.now(),
+      loadView(presentationId, whitelist),
+      loadHistory(presentationId, whitelist)
+    ),
     proposal: null,
     mode: "copilot",
     segments: [],
     listening: false,
     link: "offline",
     notice: null,
+    control: "sole",
     templateId: initialTemplateId
   };
   const listeners = new Set<() => void>();
   let countdown: ReturnType<typeof setTimeout> | undefined;
   let silence: ReturnType<typeof setTimeout> | undefined;
+  let noticeExpiry: ReturnType<typeof setTimeout> | undefined;
+  let lastNoticeId = 0;
   let stopScenario: (() => void) | undefined;
 
   const set = (patch: Partial<HudState>) => {
@@ -97,9 +124,19 @@ export function createHudController({
     listeners.forEach((listener) => listener());
   };
 
+  const notify = (text: string | null) => {
+    clearTimeout(noticeExpiry);
+    if (text === null) {
+      if (state.notice) set({ notice: null });
+      return;
+    }
+    noticeExpiry = setTimeout(() => set({ notice: null }), NOTICE_MS);
+    set({ notice: { id: ++lastNoticeId, text } });
+  };
+
   const publish = () => {
-    const { view } = state.session;
-    saveView(presentationId, view);
+    const { view, history } = state.session;
+    saveView(presentationId, view, history);
     channel.publishView(view);
     sendSync?.(toActiveStateSync(view));
   };
@@ -117,7 +154,7 @@ export function createHudController({
     const previousTraceLength = state.session.trace.length;
     const result = applyIntent(state.session, next, whitelist, Date.now());
     if (!result.ok) {
-      set({ notice: REJECTIONS[result.reason] });
+      notify(REJECTIONS[result.reason]);
       return;
     }
     const transition: StateTransitionEvent | undefined =
@@ -129,7 +166,8 @@ export function createHudController({
     }
     // Any change makes the pending proposal stale.
     setProposal(null);
-    set({ session: result.session, notice: null });
+    notify(null);
+    set({ session: result.session });
     publish();
   };
 
@@ -171,7 +209,7 @@ export function createHudController({
       case "undo":
         return intent({ type: "undo" });
       case "ignored":
-        return set({ notice: `Evento de voz ignorado: ${effect.eventType}.` });
+        return notify(`Orden de voz ignorada: ${IGNORED_EVENTS[effect.eventType]}. Hazlo desde este panel.`);
     }
   };
 
@@ -202,6 +240,13 @@ export function createHudController({
       saveTemplateId(presentationId, templateId);
       channel.publishTemplate(templateId);
       set({ templateId });
+    },
+    takeControl() {
+      claimControl?.();
+      setProposal(null);
+      set({ session: renewVersion(state.session, Date.now()) });
+      if (state.templateId) channel.publishTemplate(state.templateId);
+      publish();
     }
   };
 
@@ -242,10 +287,12 @@ export function createHudController({
     key,
     receive,
     setLink: (link) => set({ link }),
+    setControl: (control) => set({ control }),
     resync: publish,
     close() {
       clearTimeout(countdown);
       clearTimeout(silence);
+      clearTimeout(noticeExpiry);
       stopScenario?.();
       listeners.clear();
     }

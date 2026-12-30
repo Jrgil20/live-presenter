@@ -105,11 +105,25 @@ The HUD is dark for a dim lectern. Its colours live in `src/tokens.css`.
 - `/` links to the HUD and the stage. It opens no channel and holds no state.
 - Until the first confirmed view the stage shows a neutral dark waiting screen. Its text appears after 400 ms, so a reload mid-talk does not flash it.
 - The template list loads on demand. While it loads, or if it fails, the HUD and its keys keep working.
+- If the template list fails to download, "Reintentar" or opening it again downloads it again.
 - Without a voice link the HUD only shows it as text. A failed first connection or a lost one is announced once, not on every retry.
+
+### Several HUD windows
+
+- One HUD drives the stage: the last one opened, or the last one where the speaker pressed "Usar este panel". The others say so and send nothing to the stage or Lane B.
+- HUD windows find each other on their own `BroadcastChannel`, never on the stage channel. Each one holds a Web Lock, which the browser frees when the window closes, reloads or crashes.
+- If the driving HUD goes away, no other takes over by itself: the stage only changes when the speaker asks (R-UI-01).
+
+### Reload, notices and focus
+
+- `sessionStorage` keeps the view and its undo history in one entry. Every history entry is checked against the manifest, and one bad entry drops the whole history. The 9 s undo block and the trace are not kept.
+- A notice expires after 8 s or on the next accepted action. A repeat is announced again.
+- Unavailable buttons use `aria-disabled` and do nothing, so they keep keyboard focus. When a focused control is removed, focus moves to its section. After a pointer click nothing keeps focus, so `Enter` still accepts.
+- With reduced motion the guided countdown fills in four still blocks (R-RT-09).
 
 ### Approval
 
-Before going live the HUD lists every node, step and card with its image and source. Approving stores name, time and a SHA-256 of the canonical manifest plus the bytes of every referenced asset. The name field and the button stay visible while reviewing. A missing asset blocks approval. Any later change requires a new approval (D4).
+Before going live the HUD lists every node, step and card with its image and source. Approving stores name, time and a SHA-256 of the canonical manifest plus the bytes of every referenced asset. The name field and the button stay visible while reviewing. A missing asset blocks approval. Any later change requires a new approval (D4). "Revisar contenido" in the HUD lists the same content read-only and never writes the approval record.
 
 ## Work split
 

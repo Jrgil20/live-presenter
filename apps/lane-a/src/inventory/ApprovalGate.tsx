@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Manifest } from "@live-presenter/contracts";
 import { checkInventory, loadApproval, saveApproval } from "./approval";
-import { QaCardContent, StepContent } from "./content";
+import { InventoryList } from "./InventoryList";
 import "./approval.css";
 
 type State =
@@ -64,7 +64,7 @@ export function ApprovalGate({ manifest, children }: { manifest: Manifest; child
   }
 
   if (state.kind === "approved") return <>{children}</>;
-  if (state.kind === "checking") return <main className="approval" role="status">Comprobando recursos…</main>;
+  if (state.kind === "checking") return <main className="approval"><p role="status">Comprobando recursos…</p></main>;
   if (state.kind === "missing") {
     return (
       <main className="approval">
@@ -83,26 +83,7 @@ export function ApprovalGate({ manifest, children }: { manifest: Manifest; child
       </p>
       {state.stale && <p className="approval-note">El contenido cambió desde la última aprobación. Hay que revisarlo y aprobarlo de nuevo.</p>}
       <form aria-label="Revisión del contenido" onSubmit={(e) => void approve(e)} noValidate>
-        {manifest.nodes.map((node) => (
-          <section key={node.topic_id} aria-labelledby={`n-${node.topic_id}`}>
-            <h2 id={`n-${node.topic_id}`}>{node.title}</h2>
-            {node.steps.map((step) => (
-              <div key={step.step_id}>
-                <p className="approval-step-id">{step.step_id}</p>
-                <div className="approval-preview"><StepContent step={step} /></div>
-              </div>
-            ))}
-          </section>
-        ))}
-        <section aria-labelledby="qa-bank">
-          <h2 id="qa-bank">Tarjetas de preguntas</h2>
-          {manifest.qa_bank.map((card) => (
-            <div key={card.qa_id}>
-              <p className="approval-step-id">{card.qa_id}</p>
-              <div className="approval-preview"><QaCardContent card={card} /></div>
-            </div>
-          ))}
-        </section>
+        <InventoryList manifest={manifest} />
         {/* Sticky, so the reviewer always sees what is left to do. */}
         <footer className="approval-actions">
           <div>

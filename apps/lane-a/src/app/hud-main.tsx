@@ -1,11 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { createKeyMapper } from "../core/keyboard";
+import { openHudPresence } from "../core/hud-presence";
 import { openHudChannel } from "../core/window-sync";
 import { Hud } from "../hud/Hud";
 import { ApprovalGate } from "../inventory/ApprovalGate";
 import { openLaneBLink, type LaneBLink } from "../live/link";
 import { scenarios } from "../live/simulator";
+import type { HudControl } from "../types";
 import { manifest, whitelist } from "../manifest";
 import "@fontsource-variable/manrope/wght.css";
 import "@fontsource/ibm-plex-mono/400.css";
@@ -16,14 +18,22 @@ import { createHudController, type HudController } from "./hud-controller";
 const LANE_B_URL: string | undefined = import.meta.env.VITE_LANE_B_URL;
 
 function startSession(): { controller: HudController; stop(): void } {
-  const channel = openHudChannel();
+  let control: HudControl = "sole";
+  // Only one HUD at a time reaches the stage and Lane B, whose trace has no way to tell two apart.
+  const drivesStage = () => control !== "displaced";
+  const channel = openHudChannel(drivesStage);
   let link: LaneBLink | undefined;
   const controller = createHudController({
     manifest,
     whitelist,
     channel,
-    sendSync: LANE_B_URL ? (event) => link?.send(event) : null,
-    sendTrace: LANE_B_URL ? (event) => link?.sendTrace(event) : null
+    sendSync: LANE_B_URL ? (event) => drivesStage() && link?.send(event) : null,
+    sendTrace: LANE_B_URL ? (event) => drivesStage() && link?.sendTrace(event) : null,
+    claimControl: () => presence.claim()
+  });
+  const presence = openHudPresence((next) => {
+    control = next;
+    controller.setControl(next);
   });
   if (LANE_B_URL) {
     link = openLaneBLink(LANE_B_URL, { onEvent: controller.receive, onStatus: controller.setLink });
@@ -43,6 +53,7 @@ function startSession(): { controller: HudController; stop(): void } {
     controller,
     stop() {
       window.removeEventListener("keydown", onKeyDown);
+      presence.close();
       controller.close();
       link?.close();
       channel.close();

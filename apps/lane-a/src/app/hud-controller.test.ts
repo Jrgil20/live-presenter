@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ActiveStateSyncEvent, StateTransitionEvent } from "@live-presenter/contracts";
 import { manifest, whitelist } from "../manifest";
 import type { ConfirmedView } from "../types";
-import { createHudController } from "./hud-controller";
+import { createHudController, NOTICE_MS } from "./hud-controller";
 
 function setup() {
   const views: ConfirmedView[] = [];
@@ -118,7 +118,8 @@ test("a remote transition never moves the stage", () => {
   const { controller, views } = setup();
   controller.receive({ type: "GOTO_NODE", target_id: "node_metrics", transition_ms: 450 });
   expect(views).toHaveLength(1);
-  expect(controller.getState().notice).toContain("GOTO_NODE");
+  expect(controller.getState().notice?.text).toContain("cambiar de tema");
+  expect(controller.getState().notice?.text).not.toMatch(/[A-Z]_[A-Z]/);
 });
 
 test("HOLD input and unconfirmed candidates leave the published view unchanged (R-UI-01)", () => {
@@ -325,4 +326,58 @@ test("an unknown stored template id is ignored on load", () => {
   const { controller, templates } = setup();
   expect(controller.getState().templateId).toBeNull();
   expect(templates).toEqual([]);
+});
+
+test("a reload keeps the undo history", () => {
+  const first = setup();
+  first.controller.key({ type: "goto_index", index: 2 });
+  first.controller.key({ type: "next" });
+  first.controller.close();
+  const { controller, shown } = setup();
+  expect(shown()).toEqual(["node_arch", 1, null]);
+  controller.key({ type: "undo" });
+  expect(shown()).toEqual(["node_arch", 0, null]);
+  controller.key({ type: "undo" });
+  expect(shown()).toEqual(["node_intro", 0, null]);
+  controller.key({ type: "undo" });
+  expect(controller.getState().notice?.text).toBe("No hay nada que deshacer.");
+});
+
+test("a repeated notice gets a new id and its own full time on screen", () => {
+  const { controller } = setup();
+  const notice = () => controller.getState().notice;
+  controller.key({ type: "goto_index", index: 0 });
+  const first = notice();
+  vi.advanceTimersByTime(NOTICE_MS - 1);
+  controller.key({ type: "goto_index", index: 0 });
+  expect(notice()?.text).toBe(first?.text);
+  expect(notice()?.id).not.toBe(first?.id);
+  vi.advanceTimersByTime(NOTICE_MS - 1);
+  expect(notice()).not.toBeNull();
+  vi.advanceTimersByTime(1);
+  expect(notice()).toBeNull();
+});
+
+test("an accepted action clears the notice at once, and closing leaves no timer behind", () => {
+  const { controller } = setup();
+  controller.key({ type: "goto_index", index: 0 });
+  controller.key({ type: "next" });
+  expect(controller.getState().notice).toBeNull();
+  controller.key({ type: "goto_index", index: 0 });
+  controller.close();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test("taking control republishes the same view under a newer version than any other HUD could have", () => {
+  const { controller, views, synced, templates } = setup();
+  controller.actions.setTemplate("lima");
+  controller.key({ type: "goto_index", index: 2 });
+  controller.setControl("displaced");
+  expect(controller.getState().control).toBe("displaced");
+  vi.advanceTimersByTime(60_000);
+  const before = views.at(-1)!;
+  controller.actions.takeControl();
+  expect(views.at(-1)).toEqual({ ...before, stateVersion: Date.now() });
+  expect(synced.at(-1)?.state_version).toBe(Date.now());
+  expect(templates).toEqual(["lima", "lima"]);
 });

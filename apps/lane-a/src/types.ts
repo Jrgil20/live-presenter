@@ -65,6 +65,15 @@ export interface TranscriptSegment {
   activePhrases: string[];
 }
 
+/** One rejected or ignored input. A repeat gets a new id, so it is announced again. */
+export interface Notice {
+  id: number;
+  text: string;
+}
+
+/** Which HUD window drives the stage: this one alone, this one with others open, or another one. */
+export type HudControl = "sole" | "shared" | "displaced";
+
 export type LinkStatus = "offline" | "connecting" | "online";
 
 /** The only messages allowed between windows. */
@@ -81,4 +90,6 @@ export interface HudActions {
   setMode(mode: Mode): void;
   simulate(scenarioId: string): void;
   setTemplate(id: string): void;
+  /** Makes this HUD drive the stage again and publishes its view. */
+  takeControl(): void;
 }
