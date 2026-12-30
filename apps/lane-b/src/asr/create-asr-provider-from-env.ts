@@ -1,4 +1,5 @@
 import type { AudioRole } from "../audio/streams.js";
+import { isOpenAiUrl, readEnv } from "../env.js";
 import { createNodeAsrSocketFactory } from "../server/node-asr-socket.js";
 import {
   AssemblyAiAsrProvider,
@@ -81,6 +82,14 @@ function parseBooleanEnv(raw: string | undefined, defaultValue: boolean): boolea
 }
 
 /**
+ * `WHISPER_API_KEY` belongs to whichever Whisper URL is configured. Otherwise
+ * OpenAI URLs only get `OPENAI_API_KEY` and all others only `RUNPOD_API_KEY`.
+ */
+function readWhisperApiKey(env: NodeJS.ProcessEnv, url: string): string | undefined {
+  return readEnv(env, "WHISPER_API_KEY", isOpenAiUrl(url) ? "OPENAI_API_KEY" : "RUNPOD_API_KEY");
+}
+
+/**
  * Instantiates an `AsrProvider` from environment variables (and optional CLI overrides).
  * Supports `simulated`, `scripted`, `assemblyai`, `deepgram`, `whisper` / `local-whisper`
  * / `http-whisper`, and `openai-whisper` / `runpod-whisper`.
@@ -91,7 +100,7 @@ export function createAsrProviderFromEnv(
   const env = options.env ?? process.env;
   const role: AudioRole = options.role ?? "mic_presenter";
   const mode = options.mode ?? "server";
-  const choice = (options.providerOverride ?? env.ASR_PROVIDER ?? "simulated")
+  const choice = (options.providerOverride ?? readEnv(env, "ASR_PROVIDER") ?? "simulated")
     .trim()
     .toLowerCase();
 
@@ -137,11 +146,11 @@ export function createAsrProviderFromEnv(
   }
 
   if (choice === "assemblyai") {
-    const apiKey = env.ASSEMBLYAI_API_KEY?.trim();
+    const apiKey = readEnv(env, "ASSEMBLYAI_API_KEY");
     if (!apiKey) {
       throw new Error("ASSEMBLYAI_API_KEY is required when ASR_PROVIDER=assemblyai");
     }
-    const rawModel = options.modelOverride ?? env.ASSEMBLYAI_MODEL;
+    const rawModel = options.modelOverride ?? readEnv(env, "ASSEMBLYAI_MODEL");
     const speechModel: AssemblyAiRealtimeModel =
       rawModel === "assemblyai-stt-3-7-realtime-agent"
         ? "assemblyai-stt-3-7-realtime-agent"
@@ -158,11 +167,11 @@ export function createAsrProviderFromEnv(
   }
 
   if (choice === "deepgram") {
-    const apiKey = env.DEEPGRAM_API_KEY?.trim();
+    const apiKey = readEnv(env, "DEEPGRAM_API_KEY");
     if (!apiKey) {
       throw new Error("DEEPGRAM_API_KEY is required when ASR_PROVIDER=deepgram");
     }
-    const model = options.modelOverride ?? env.DEEPGRAM_MODEL ?? "nova-3";
+    const model = options.modelOverride ?? readEnv(env, "DEEPGRAM_MODEL") ?? "nova-3";
     return {
       label: `deepgram:${model}`,
       provider: new DeepgramAsrProvider({
@@ -175,8 +184,8 @@ export function createAsrProviderFromEnv(
   }
 
   if (choice === "whisper" || choice === "local-whisper" || choice === "http-whisper") {
-    const endpointUrl = env.WHISPER_WORKER_URL?.trim() || DEFAULT_HTTP_WHISPER_WORKER_URL;
-    const apiKey = (env.WHISPER_API_KEY ?? env.RUNPOD_API_KEY)?.trim();
+    const endpointUrl = readEnv(env, "WHISPER_WORKER_URL") ?? DEFAULT_HTTP_WHISPER_WORKER_URL;
+    const apiKey = readWhisperApiKey(env, endpointUrl);
     const timeoutMs = parseOptionalPositiveNumber(env.WHISPER_TIMEOUT_MS, "WHISPER_TIMEOUT_MS");
     const emitPartials = parseBooleanEnv(env.WHISPER_EMIT_PARTIALS, true);
     const idleFlushMs =
@@ -199,9 +208,23 @@ export function createAsrProviderFromEnv(
   }
 
   if (choice === "openai-whisper" || choice === "runpod-whisper") {
-    const baseUrl = env.WHISPER_BASE_URL?.trim() || DEFAULT_OPENAI_WHISPER_BASE_URL;
-    const model = options.modelOverride ?? env.WHISPER_MODEL?.trim() ?? DEFAULT_OPENAI_WHISPER_MODEL;
-    const apiKey = (env.WHISPER_API_KEY ?? env.RUNPOD_API_KEY ?? env.OPENAI_API_KEY)?.trim();
+    const configuredBaseUrl = readEnv(env, "WHISPER_BASE_URL");
+    const baseUrl = configuredBaseUrl ?? DEFAULT_OPENAI_WHISPER_BASE_URL;
+    if (choice === "runpod-whisper" && isOpenAiUrl(baseUrl)) {
+      throw new Error(
+        configuredBaseUrl === undefined
+          ? "WHISPER_BASE_URL is required when ASR_PROVIDER=runpod-whisper"
+          : "ASR_PROVIDER=runpod-whisper cannot use an OpenAI WHISPER_BASE_URL"
+      );
+    }
+    const model =
+      options.modelOverride ?? readEnv(env, "WHISPER_MODEL") ?? DEFAULT_OPENAI_WHISPER_MODEL;
+    const apiKey = readWhisperApiKey(env, baseUrl);
+    if (!apiKey && isOpenAiUrl(baseUrl)) {
+      throw new Error(
+        "WHISPER_API_KEY or OPENAI_API_KEY is required when ASR_PROVIDER=openai-whisper uses OpenAI"
+      );
+    }
     const timeoutMs = parseOptionalPositiveNumber(env.WHISPER_TIMEOUT_MS, "WHISPER_TIMEOUT_MS");
     const emitPartials = parseBooleanEnv(env.WHISPER_EMIT_PARTIALS, false);
     const idleFlushMs =

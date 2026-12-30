@@ -41,7 +41,8 @@ Root contract validation remains `python3 scripts/check_contracts.py`.
 
 `pnpm --filter @live-presenter/lane-b proxy` listens on `127.0.0.1:8787` by
 default (`LANE_B_HOST` / `LANE_B_PORT` override it). Localhost `Origin` headers
-are allowed by default; other origins are rejected with HTTP 403.
+are allowed by default; other origins are rejected with HTTP 403. Malformed
+request URLs, including WebSocket upgrades, get HTTP 400.
 
 | Endpoint | Protocol | Purpose |
 | --- | --- | --- |
@@ -50,15 +51,32 @@ are allowed by default; other origins are rejected with HTTP 403.
 | `/health` | HTTP `GET` | JSON health snapshot: `{ status, presentationId, asrState, safeHold }`. |
 | `/trace` | HTTP `GET` | Chronological JSON array of executed, whitelisted transition events (`R-SC-06`). |
 
+## ASR failure behavior
+
+A speech-recognition failure never stops the server or closes `/ws/session`,
+which also carries HUD state and manual controls (`R-AU-07`).
+
+| Failure | Behavior |
+| --- | --- |
+| Whisper request fails | The failed window is dropped and `degraded` is reported once per outage. The provider keeps listening and reports `listening` on the next successful request. |
+| AssemblyAI / Deepgram connection drops | The provider reports `degraded` and stays off until it is started again; the server does not reconnect it. |
+| Presenter push throws | Router safe-hold until the provider reports `listening`, or until a push is delivered if the provider reported nothing itself. |
+| `mic_qa` push throws or reports `degraded` | Q&A becomes manual only (`R-AU-03`); presenter routing is unaffected. |
+| `/ws/asr-proxy` push throws | Only that client is closed, with code 1011. |
+
+`GET /health` shows the presenter state in `asrState` and `safeHold`.
+
 ## Environment
 
 Copy root `.env.example` to `.env` (never commit secrets) or export the
-variables in the shell. `ASR_PROVIDER` selects:
+variables in the shell. Every variable is optional, and a blank or
+whitespace-only value counts as unset: a blank `LANE_B_HOST` stays on loopback
+and a blank key does not hide its fallback. `ASR_PROVIDER` selects:
 
 - `simulated` (default, empty on server) or `scripted` (built-in demo utterances over `/ws/session`)
 - `assemblyai` (`ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_MODEL`) or `deepgram` (`DEEPGRAM_API_KEY`, `DEEPGRAM_MODEL`)
 - `whisper` / `local-whisper` / `http-whisper` (`LocalWhisperAsrProvider` + `HttpWhisperWindowTranscriber`, configured via `WHISPER_WORKER_URL`, optional `WHISPER_API_KEY` / `RUNPOD_API_KEY`, `WHISPER_EMIT_PARTIALS`, `WHISPER_IDLE_FLUSH_MS`)
-- `openai-whisper` / `runpod-whisper` (`LocalWhisperAsrProvider` + `OpenAiWhisperTranscriber` multipart WAV `/audio/transcriptions`, configured via `WHISPER_BASE_URL`, `WHISPER_MODEL`, optional `WHISPER_API_KEY` / `RUNPOD_API_KEY` / `OPENAI_API_KEY`)
+- `openai-whisper` / `runpod-whisper` (`LocalWhisperAsrProvider` + `OpenAiWhisperTranscriber` multipart WAV `/audio/transcriptions`, configured via `WHISPER_BASE_URL`, `WHISPER_MODEL`, and the keys below; `runpod-whisper` requires `WHISPER_BASE_URL`)
 
 Streaming cloud providers and `LocalWhisperAsrProvider` declare
 `audioInputMode = "raw-pcm"`, so `AudioAsrPipeline` uses VAD only for
@@ -71,12 +89,35 @@ transport and is not wired into the default server startup yet.
 
 `ROUTER_PROVIDER` selects the semantic router adapter:
 `anthropic`, `openai-compatible`/`openai`, `runpod`/`vllm` (requiring
-`ROUTER_BASE_URL`, with optional `ROUTER_API_KEY` / `RUNPOD_API_KEY` and
+`ROUTER_BASE_URL`, with
 `ROUTER_JSON_MODE=false` for models that reject `response_format`), or explicit
 `gemini`/`google` (requiring `GEMINI_API_KEY` or `GOOGLE_API_KEY`, with
 optional `ROUTER_MODEL` defaulting to `gemini-4-hydrogen` and `ROUTER_BASE_URL`
-defaulting to `https://generativelanguage.googleapis.com/v1beta/openai`). Keys
-are read server-side only. See
+defaulting to `https://generativelanguage.googleapis.com/v1beta/openai`).
+
+### Which key goes where
+
+Keys are read server-side only, and each one is sent only to its own provider.
+"OpenAI URL" means the origin `https://api.openai.com`; any other URL is custom.
+Custom URLs work without a key.
+
+| Configuration | Key sent (first one set) |
+| --- | --- |
+| No `ROUTER_PROVIDER` | `ANTHROPIC_API_KEY`, then `OPENAI_API_KEY`, each only to its own service. `RUNPOD_API_KEY` or `ROUTER_API_KEY` alone leaves the router off. If one of the first two is set and `ROUTER_BASE_URL` points anywhere else, startup fails. |
+| `ROUTER_PROVIDER=openai` / `openai-compatible`, OpenAI URL (default) | `ROUTER_API_KEY`, `OPENAI_API_KEY` |
+| `ROUTER_PROVIDER=openai` / `openai-compatible`, custom URL | `ROUTER_API_KEY` |
+| `ROUTER_PROVIDER=runpod` / `vllm` | `ROUTER_API_KEY`, `RUNPOD_API_KEY`. OpenAI URLs are refused. |
+| `ROUTER_PROVIDER=anthropic` / `gemini` | That provider's own key, also to an explicit `ROUTER_BASE_URL` such as a gateway. |
+| `ASR_PROVIDER=openai-whisper`, OpenAI URL (default) | `WHISPER_API_KEY`, `OPENAI_API_KEY` |
+| `ASR_PROVIDER=openai-whisper`, custom URL | `WHISPER_API_KEY`, `RUNPOD_API_KEY` |
+| `ASR_PROVIDER=runpod-whisper` | `WHISPER_API_KEY`, `RUNPOD_API_KEY`. OpenAI URLs are refused. |
+| `ASR_PROVIDER=whisper` (`WHISPER_WORKER_URL`) | `WHISPER_API_KEY`, `RUNPOD_API_KEY` |
+
+To use an OpenAI key with a custom URL, set it explicitly as `ROUTER_API_KEY` or
+`WHISPER_API_KEY`. `RUNPOD_API_KEY` goes to whatever custom Whisper URL is set, so
+set `WHISPER_API_KEY` when that URL is not RunPod's.
+
+See
 [`docs/11-audio-provider-evaluation.md`](../../docs/11-audio-provider-evaluation.md)
 for the provider evaluation protocol and replay commands; no measured latency,
 WER or benchmark numbers are claimed in this package.

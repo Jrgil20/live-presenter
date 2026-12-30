@@ -7,6 +7,7 @@ import {
   type AsrLanguageHint,
   type AsrProvider
 } from "../../src/asr/asr-provider.js";
+import { readEnv } from "../../src/env.js";
 import { HttpWhisperWindowTranscriber } from "../../src/asr/http-whisper-transcriber.js";
 import { LocalWhisperAsrProvider } from "../../src/asr/local-whisper-asr-provider.js";
 import { SimulatedAsrProvider, type SimulatedUtterance } from "../../src/asr/simulated-asr-provider.js";
@@ -18,9 +19,9 @@ const manifestPath = fileURLToPath(
 );
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Manifest;
 
-const mode = (process.env.ENGINE_ASR ?? "scripted").trim().toLowerCase();
-const port = Number(process.env.LANE_B_PORT ?? "8788");
-const languageHintRaw = (process.env.ENGINE_LANGUAGE_HINT ?? "auto").trim();
+const mode = (readEnv(process.env, "ENGINE_ASR") ?? "scripted").toLowerCase();
+const port = Number(readEnv(process.env, "LANE_B_PORT") ?? "8788");
+const languageHintRaw = readEnv(process.env, "ENGINE_LANGUAGE_HINT") ?? "auto";
 const languageHint: AsrLanguageHint =
   languageHintRaw === "es" || languageHintRaw === "en" ? languageHintRaw : "auto";
 
@@ -43,7 +44,7 @@ let provider: AsrProvider;
 if (mode === "whisper") {
   provider = new LocalWhisperAsrProvider({
     transcriber: new HttpWhisperWindowTranscriber({
-      endpointUrl: process.env.WHISPER_URL ?? "http://127.0.0.1:8790/transcribe",
+      endpointUrl: readEnv(process.env, "WHISPER_URL") ?? "http://127.0.0.1:8790/transcribe",
       timeoutMs: 30_000
     }),
     emitPartials: false,

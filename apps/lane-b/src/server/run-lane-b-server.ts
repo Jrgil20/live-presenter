@@ -1,6 +1,4 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { createAsrStartOptionsFromManifest } from "../asr/asr-provider.js";
 import { createAsrProviderFromEnv } from "../asr/create-asr-provider-from-env.js";
@@ -10,6 +8,7 @@ import {
   createCloudRouterProviderFromEnv
 } from "../router/cloud-router-provider.js";
 import { createLaneBWsServer } from "./lane-b-ws-server.js";
+import { resolveLaneBServerConfig } from "./server-config.js";
 
 function isTruthyEnv(value: string | undefined): boolean {
   const normalized = value?.trim().toLowerCase();
@@ -17,13 +16,8 @@ function isTruthyEnv(value: string | undefined): boolean {
 }
 
 async function main(): Promise<void> {
-  const manifestPath =
-    process.env.MANIFEST_PATH !== undefined
-      ? resolve(process.env.MANIFEST_PATH)
-      : resolve(fileURLToPath(new URL("../../../../examples/manifest.example.json", import.meta.url)));
+  const { host, port, manifestPath } = resolveLaneBServerConfig(process.env);
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Manifest;
-  const host = process.env.LANE_B_HOST ?? "127.0.0.1";
-  const port = Number(process.env.LANE_B_PORT ?? "8787");
 
   const presenterCreated = createAsrProviderFromEnv({
     env: process.env,

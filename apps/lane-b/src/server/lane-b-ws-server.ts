@@ -8,6 +8,7 @@ import {
   type AsrLanguageHint,
   type AsrProvider
 } from "../asr/asr-provider.js";
+import { toErrorMessage } from "../asr/streaming-transport.js";
 import { AudioAsrPipeline } from "../audio/audio-pipeline.js";
 import type { AudioRole } from "../audio/streams.js";
 import {
@@ -25,6 +26,7 @@ import { QaRouter, type QaRouteResult, type QaSemanticMatcher } from "../router/
 import { RouterEngine, type RouterCandidate } from "../router/router-engine.js";
 import type { RouterProvider } from "../router/router-provider.js";
 import { TransitionTrace } from "../trace/transition-trace.js";
+import { DEFAULT_LANE_B_HOST } from "./server-config.js";
 import {
   WS_OPCODE_BINARY,
   WS_OPCODE_CLOSE,
@@ -125,7 +127,21 @@ function isOriginAllowed(
   return LOCALHOST_ORIGIN_PATTERN.test(originHeader);
 }
 
+/**
+ * Parses a request target, or returns `undefined` when it is malformed (`GET //`).
+ * The base is fixed because only the path and query are used, never the host.
+ */
+function parseRequestUrl(target: string | undefined): URL | undefined {
+  try {
+    return new URL(target ?? "/", "http://localhost");
+  } catch {
+    return undefined;
+  }
+}
+
 function writeHttpRejection(socket: Duplex, statusCode: number, text: string): void {
+  // Node hands upgrade sockets over without an error listener; a peer reset must not throw.
+  socket.on("error", () => undefined);
   socket.write(
     `HTTP/1.1 ${statusCode} ${text}\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: ${text.length}\r\n\r\n${text}`
   );
@@ -233,7 +249,8 @@ function acceptWebSocketUpgrade(
 export async function createLaneBWsServer(
   options: LaneBWsServerOptions
 ): Promise<LaneBWsServerHandle> {
-  const host = options.host ?? "127.0.0.1";
+  // A blank host would make Node listen on every interface.
+  const host = options.host?.trim() || DEFAULT_LANE_B_HOST;
   const port = options.port ?? 0;
   const languageHint = options.languageHint ?? DEFAULT_ASR_LANGUAGE_HINT;
   const now = options.now ?? Date.now;
@@ -274,7 +291,63 @@ export async function createLaneBWsServer(
           provider: options.qaAsrProvider
         });
 
+  /** Roles degraded by a throwing push that their provider has not reported itself. */
+  const pushFailedRoles = new Set<AudioRole>();
+
   const unbindAsrStatus = engine.bindAsrProvider(options.presenterAsrProvider);
+  const unbindPresenterPushStatus = options.presenterAsrProvider.onStatus(() => {
+    pushFailedRoles.delete("mic_presenter");
+  });
+  const unbindQaStatus = options.qaAsrProvider?.onStatus((status) => {
+    pushFailedRoles.delete("mic_qa");
+    if (status.state === "degraded") {
+      qaRouter.setMicQaAvailable(false);
+    } else if (status.state === "listening") {
+      qaRouter.setMicQaAvailable(true);
+    }
+  });
+
+  /**
+   * Runs one audio push so a provider failure never escapes a socket handler
+   * (`R-AU-07`). The session stays open because it also carries HUD state and
+   * manual controls. A presenter failure enters router safe-hold; a `mic_qa`
+   * failure only makes Q&A manual (`R-AU-03`). `forward` returns how many chunks
+   * reached the provider: only a real delivery ends an outage marked here.
+   */
+  const forwardAudio = (role: AudioRole, forward: () => number): void => {
+    try {
+      if (forward() > 0 && pushFailedRoles.delete(role)) {
+        if (role === "mic_qa") {
+          qaRouter.setMicQaAvailable(true);
+        } else {
+          engine.handleAsrStatus({ state: "listening" });
+        }
+      }
+    } catch (error) {
+      const alreadyDegraded =
+        role === "mic_qa" ? !qaRouter.isMicQaAvailable : engine.isInSafeHold();
+      if (alreadyDegraded) {
+        return;
+      }
+      const reason = `${role} audio push failed: ${toErrorMessage(error)}`;
+      pushFailedRoles.add(role);
+      if (role === "mic_qa") {
+        qaRouter.setMicQaAvailable(false);
+      } else {
+        engine.handleAsrStatus({ state: "degraded", reason });
+      }
+      console.warn(`[lane-b] ASR degraded, manual controls stay active: ${reason}`);
+    }
+  };
+
+  const flushProvider = async (provider: AsrProvider): Promise<void> => {
+    try {
+      await provider.flush?.();
+    } catch {
+      // The provider reports its own status; a failed flush must not stop the server.
+    }
+  };
+
   const unbindPresenterTranscript = options.presenterAsrProvider.onTranscript((frame) => {
     const lexical = arbitrator.evaluateLexicalFrame(frame, { atMs: now() });
     const enrichedFrame: WsEvent =
@@ -386,7 +459,12 @@ export async function createLaneBWsServer(
       res.end(JSON.stringify({ error: "Forbidden origin" }));
       return;
     }
-    const url = new URL(req.url ?? "/", `http://${host}`);
+    const url = parseRequestUrl(req.url);
+    if (url === undefined) {
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "Malformed request URL" }));
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/health") {
       const state = engine.getState();
       res.writeHead(200, { "content-type": "application/json" });
@@ -415,7 +493,11 @@ export async function createLaneBWsServer(
       return;
     }
 
-    const url = new URL(req.url ?? "/", `http://${host}`);
+    const url = parseRequestUrl(req.url);
+    if (url === undefined) {
+      writeHttpRejection(socket, 400, "Bad Request");
+      return;
+    }
     const roleParam = url.searchParams.get("role");
     const role: AudioRole = roleParam === "mic_qa" ? "mic_qa" : "mic_presenter";
 
@@ -435,15 +517,13 @@ export async function createLaneBWsServer(
             sentBinaryAudio = true;
             activeAudioClientsByRole[role].add(clientRef);
           }
-          if (role === "mic_qa") {
-            if (qaPipeline !== undefined) {
-              qaPipeline.pushSamples(samples);
-              qaPipeline.drainToProvider();
-            }
-            return;
+          const pipeline = role === "mic_qa" ? qaPipeline : presenterPipeline;
+          if (pipeline !== undefined) {
+            forwardAudio(role, () => {
+              pipeline.pushSamples(samples);
+              return pipeline.drainToProvider();
+            });
           }
-          presenterPipeline.pushSamples(samples);
-          presenterPipeline.drainToProvider();
         },
         () => {
           if (clientRef !== undefined) {
@@ -451,16 +531,15 @@ export async function createLaneBWsServer(
             activeAudioClientsByRole[role].delete(clientRef);
           }
           if (sentBinaryAudio && activeAudioClientsByRole[role].size === 0) {
-            if (role === "mic_qa") {
-              if (qaPipeline !== undefined) {
-                qaPipeline.flush();
-                qaPipeline.drainToProvider();
-              }
-              void Promise.resolve(options.qaAsrProvider?.flush?.()).catch(() => undefined);
-            } else {
-              presenterPipeline.flush();
-              presenterPipeline.drainToProvider();
-              void Promise.resolve(options.presenterAsrProvider.flush?.()).catch(() => undefined);
+            const pipeline = role === "mic_qa" ? qaPipeline : presenterPipeline;
+            const provider =
+              role === "mic_qa" ? options.qaAsrProvider : options.presenterAsrProvider;
+            if (pipeline !== undefined && provider !== undefined) {
+              forwardAudio(role, () => {
+                pipeline.flush();
+                return pipeline.drainToProvider();
+              });
+              void flushProvider(provider);
             }
           }
         }
@@ -476,7 +555,13 @@ export async function createLaneBWsServer(
         writeHttpRejection(socket, 503, "ASR proxy unavailable");
         return;
       }
-      const proxyProvider = options.createProxyAsrProvider(role);
+      let proxyProvider: AsrProvider;
+      try {
+        proxyProvider = options.createProxyAsrProvider(role);
+      } catch {
+        writeHttpRejection(socket, 503, "ASR proxy unavailable");
+        return;
+      }
       const pendingChunks: Int16Array[] = [];
       let ready = false;
       let stopped = false;
@@ -577,6 +662,8 @@ export async function createLaneBWsServer(
     qaRouter,
     async close() {
       unbindAsrStatus();
+      unbindPresenterPushStatus();
+      unbindQaStatus?.();
       unbindPresenterTranscript();
       unbindQaTranscript?.();
       for (const client of [...sessionClients]) {
