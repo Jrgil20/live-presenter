@@ -1,0 +1,251 @@
+{
+  "role": "mic_presenter",
+  "providerLabel": "runpod-whisper:Systran/faster-whisper-small",
+  "audioDurationMs": 36478.3125,
+  "chunksSent": 730,
+  "chunkDurationMs": 50,
+  "pacingMultiplier": 1,
+  "elapsedMs": 38426.490782,
+  "asrMetrics": {
+    "partialFrames": 0,
+    "finalFrames": 9,
+    "uniqueSegments": 9,
+    "retractedSegments": 0,
+    "latePartialsAfterFinal": 0,
+    "degradedEvents": 0,
+    "deliveryLatency": {
+      "count": 9,
+      "p50Ms": 14.357,
+      "p95Ms": 1180.068,
+      "maxMs": 1180.068
+    }
+  },
+  "lexicalMetrics": {
+    "evaluations": 9,
+    "preloads": 4,
+    "undos": 0,
+    "holds": 5,
+    "qaPreloads": 0,
+    "qaOffInventory": 0,
+    "processingLatency": {
+      "count": 9,
+      "p50Ms": 0.306,
+      "p95Ms": 1.892,
+      "maxMs": 1.892
+    }
+  },
+  "semanticMetrics": {
+    "evaluations": 0,
+    "preloads": 0,
+    "holds": 0,
+    "unknowns": 0,
+    "processingLatency": {
+      "count": 0,
+      "p50Ms": null,
+      "p95Ms": null,
+      "maxMs": null
+    }
+  },
+  "statusHistory": [
+    {
+      "atMs": 397.683842,
+      "audioOffsetMs": 0,
+      "status": {
+        "state": "listening"
+      }
+    },
+    {
+      "atMs": 38823.934834,
+      "audioOffsetMs": 36478.3125,
+      "status": {
+        "state": "stopped"
+      }
+    }
+  ],
+  "frames": [
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_001",
+        "text": "Toma Uno",
+        "is_final": true,
+        "language": "it"
+      },
+      "receivedAtMs": 6127.496053,
+      "audioOffsetMs": 5700,
+      "sinceLastChunkSentMs": 27.592687000000296,
+      "lexicalDurationMs": 1.8918929999999818,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_002",
+        "text": "Bienvenido a Live Presenter, una demo de nuestros copilotas de presentaciones entero.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 9717.67487,
+      "audioOffsetMs": 9300,
+      "sinceLastChunkSentMs": 0.4881420000001526,
+      "lexicalDurationMs": 0.17979399999967427,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_003",
+        "text": "Real Time. Hoy vamos a ver el problema en las diepositivas",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 14053.490791,
+      "audioOffsetMs": 13600,
+      "sinceLastChunkSentMs": 14.357184000000416,
+      "lexicalDurationMs": 0.31626499999947555,
+      "lexicalResult": {
+        "kind": "PRELOAD",
+        "lane": "lexical",
+        "candidate": {
+          "action": "GOTO_NODE",
+          "target_id": "node_problem",
+          "phrase": "el problema",
+          "source": "node_trigger"
+        }
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_004",
+        "text": "Estática y cómo funciona el sistema. Primero, quiero mostrar las cifras.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 17763.284801,
+      "audioOffsetMs": 17300,
+      "sinceLastChunkSentMs": 0.46604200000001583,
+      "lexicalDurationMs": 0.3063509999992675,
+      "lexicalResult": {
+        "kind": "PRELOAD",
+        "lane": "lexical",
+        "candidate": {
+          "action": "GOTO_NODE",
+          "target_id": "node_arch",
+          "phrase": "cómo funciona",
+          "source": "node_trigger"
+        }
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_005",
+        "text": "Las principales de la demo. Veamos los números.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 22149.63598,
+      "audioOffsetMs": 21650,
+      "sinceLastChunkSentMs": 8.10688300000038,
+      "lexicalDurationMs": 0.2809930000003078,
+      "lexicalResult": {
+        "kind": "PRELOAD",
+        "lane": "lexical",
+        "candidate": {
+          "action": "GOTO_NODE",
+          "target_id": "node_metrics",
+          "phrase": "veamos los números",
+          "source": "voice_trigger"
+        }
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_006",
+        "text": "En esta sección revisaremos la arquitectura del flujo del trabajo. Siguiente punto.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 26025.140861,
+      "audioOffsetMs": 25500,
+      "sinceLastChunkSentMs": 8.580997000000934,
+      "lexicalDurationMs": 0.6529080000000249,
+      "lexicalResult": {
+        "kind": "PRELOAD",
+        "lane": "lexical",
+        "candidate": {
+          "action": "REVEAL_STEP",
+          "target_id": "node_intro",
+          "step_index": 0,
+          "phrase": "siguiente punto",
+          "source": "voice_trigger"
+        }
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_007",
+        "text": "Now I want to go back to the previous topic to clarify an idea.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 30155.579701,
+      "audioOffsetMs": 29600,
+      "sinceLastChunkSentMs": 16.32734100000016,
+      "lexicalDurationMs": 0.4319480000012845,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_008",
+        "text": "RouterProvider, RouterProvider, HUD",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 34341.106184,
+      "audioOffsetMs": 33750,
+      "sinceLastChunkSentMs": 24.936573999999382,
+      "lexicalDurationMs": 0.18585500000335742,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_009",
+        "text": "Vamos a esta sección y pasemos al siguiente bloque de la presentación.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 38269.167109,
+      "audioOffsetMs": 36478.3125,
+      "sinceLastChunkSentMs": 1180.0676310000053,
+      "lexicalDurationMs": 0.20594200000050478,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    }
+  ],
+  "semanticDecisions": []
+}

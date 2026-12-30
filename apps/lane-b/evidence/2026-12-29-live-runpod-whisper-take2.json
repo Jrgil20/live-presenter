@@ -1,0 +1,410 @@
+{
+  "role": "mic_presenter",
+  "providerLabel": "runpod-whisper:Systran/faster-whisper-small",
+  "audioDurationMs": 75518.3125,
+  "chunksSent": 1511,
+  "chunkDurationMs": 50,
+  "pacingMultiplier": 1,
+  "elapsedMs": 77387.08808399999,
+  "asrMetrics": {
+    "partialFrames": 0,
+    "finalFrames": 19,
+    "uniqueSegments": 19,
+    "retractedSegments": 0,
+    "latePartialsAfterFinal": 0,
+    "degradedEvents": 0,
+    "deliveryLatency": {
+      "count": 19,
+      "p50Ms": 23.042,
+      "p95Ms": 1476.78,
+      "maxMs": 1476.78
+    }
+  },
+  "lexicalMetrics": {
+    "evaluations": 19,
+    "preloads": 0,
+    "undos": 0,
+    "holds": 19,
+    "qaPreloads": 0,
+    "qaOffInventory": 0,
+    "processingLatency": {
+      "count": 19,
+      "p50Ms": 0.139,
+      "p95Ms": 1.893,
+      "maxMs": 1.893
+    }
+  },
+  "semanticMetrics": {
+    "evaluations": 0,
+    "preloads": 0,
+    "holds": 0,
+    "unknowns": 0,
+    "processingLatency": {
+      "count": 0,
+      "p50Ms": null,
+      "p95Ms": null,
+      "maxMs": null
+    }
+  },
+  "statusHistory": [
+    {
+      "atMs": 239.97331,
+      "audioOffsetMs": 0,
+      "status": {
+        "state": "listening"
+      }
+    },
+    {
+      "atMs": 77626.836936,
+      "audioOffsetMs": 75518.3125,
+      "status": {
+        "state": "stopped"
+      }
+    }
+  ],
+  "frames": [
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_001",
+        "text": "El Pine Land de Live Presenter,",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 5956.705963,
+      "audioOffsetMs": 5700,
+      "sinceLastChunkSentMs": 21.16790100000071,
+      "lexicalDurationMs": 1.8930139999993116,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_002",
+        "text": "Live Presenter, Usas CallStats, embedding, embedding, fallback, pipeline.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 9579.978427,
+      "audioOffsetMs": 9300,
+      "sinceLastChunkSentMs": 23.475297999999384,
+      "lexicalDurationMs": 0.17118399999890244,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_003",
+        "text": "para alimentar el RouterProvider.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 13935.042127,
+      "audioOffsetMs": 13650,
+      "sinceLastChunkSentMs": 3.4812180000008084,
+      "lexicalDurationMs": 0.15436500000032538,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_004",
+        "text": "El framework de evaluación mide la latencia por WebSocket y el travel.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 17724.430549,
+      "audioOffsetMs": 17400,
+      "sinceLastChunkSentMs": 14.090914000000339,
+      "lexicalDurationMs": 0.659468999998353,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_005",
+        "text": "de Hub durante la charla.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 21598.273933,
+      "audioOffsetMs": 21250,
+      "sinceLastChunkSentMs": 5.864862999998877,
+      "lexicalDurationMs": 0.14308700000037788,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_006",
+        "text": "Muestra la anticipación privada mientras el escenario público permanece",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 25915.769855,
+      "audioOffsetMs": 25500,
+      "sinceLastChunkSentMs": 44.503710999997566,
+      "lexicalDurationMs": 0.13321799999903305,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_007",
+        "text": "El Live Build se apoya",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 30010.813072,
+      "audioOffsetMs": 29600,
+      "sinceLastChunkSentMs": 13.915899999999965,
+      "lexicalDurationMs": 0.13955599999826518,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_008",
+        "text": "con el manifiesto aprobado en la regla 0 Unless Flows.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 33687.761701,
+      "audioOffsetMs": 33250,
+      "sinceLastChunkSentMs": 23.042319000000134,
+      "lexicalDurationMs": 0.21717899999930523,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_009",
+        "text": "Latencia del Router Semático se mide por separado de la...",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 37922.20667,
+      "audioOffsetMs": 37450,
+      "sinceLastChunkSentMs": 35.92448400000285,
+      "lexicalDurationMs": 0.2098340000011376,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_010",
+        "text": "Latencia de la CRE.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 42093.27696,
+      "audioOffsetMs": 41600,
+      "sinceLastChunkSentMs": 34.4175630000027,
+      "lexicalDurationMs": 0.09603699999570381,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_011",
+        "text": "Bajamos con un embedding ligero en falva local si falla la red.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 46086.79106,
+      "audioOffsetMs": 45600,
+      "sinceLastChunkSentMs": 6.799799000000348,
+      "lexicalDurationMs": 0.1259040000004461,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_012",
+        "text": "El pipeline debe tolerar",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 49740.372354,
+      "audioOffsetMs": 49200,
+      "sinceLastChunkSentMs": 45.92899899999611,
+      "lexicalDurationMs": 0.07380800000100862,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_013",
+        "text": "para cambiar entre español e inglés sin forzar un solo idioma.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 53978.311521,
+      "audioOffsetMs": 53450,
+      "sinceLastChunkSentMs": 17.085984000004828,
+      "lexicalDurationMs": 0.24100300000282004,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_014",
+        "text": "Chad, República del Chad.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 57989.38775,
+      "audioOffsetMs": 57450,
+      "sinceLastChunkSentMs": 9.073594000001322,
+      "lexicalDurationMs": 0.07866199999989476,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_015",
+        "text": "Africa Central. En cambio,",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 62061.10111,
+      "audioOffsetMs": 61500,
+      "sinceLastChunkSentMs": 13.301782000002277,
+      "lexicalDurationMs": 0.1087039999983972,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_016",
+        "text": "cuando dice Chad, entonces no coloquele en redes el uso de eso está fuera de una...",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 65940.81375,
+      "audioOffsetMs": 65349.99999999999,
+      "sinceLastChunkSentMs": 28.540380000005825,
+      "lexicalDurationMs": 0.09640499998931773,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_017",
+        "text": "Prodomenio, Router Semantico Usanoma.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 69858.722948,
+      "audioOffsetMs": 69250,
+      "sinceLastChunkSentMs": 31.138934000002337,
+      "lexicalDurationMs": 0.12479899999743793,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_018",
+        "text": "de la ventana de contesto deslizante y desliza entre avanzar",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 73884.006736,
+      "audioOffsetMs": 73250,
+      "sinceLastChunkSentMs": 41.59699499999988,
+      "lexicalDurationMs": 0.08254000000306405,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    },
+    {
+      "frame": {
+        "type": "TRANSCRIPT_UPDATE",
+        "segment_id": "whisper_019",
+        "text": "y revelar un paso o quedarse en el hold.",
+        "is_final": true,
+        "language": "es"
+      },
+      "receivedAtMs": 77626.528669,
+      "audioOffsetMs": 75518.3125,
+      "sinceLastChunkSentMs": 1476.7797930000088,
+      "lexicalDurationMs": 0.13879500000621192,
+      "lexicalResult": {
+        "kind": "HOLD",
+        "lane": "lexical",
+        "reason": "NO_MATCH"
+      }
+    }
+  ],
+  "semanticDecisions": []
+}

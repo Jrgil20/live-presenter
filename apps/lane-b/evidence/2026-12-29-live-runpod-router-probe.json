@@ -1,0 +1,107 @@
+{
+  "probeKind": "live-vllm-openai-compatible",
+  "generatedAt": "2026-12-29T22:09:47.226Z",
+  "routerProvider": "vllm",
+  "routerBaseUrl": "https://88qk4gqb80wqw0-8000.proxy.runpod.net/v1",
+  "routerModel": "qwen2.5-3b-instruct",
+  "routerJsonMode": "false",
+  "semanticTimeoutMs": 15000,
+  "results": [
+    {
+      "id": "paraphrase_node_metrics",
+      "activeNodeId": "node_arch",
+      "activeStepIndex": 0,
+      "utterance": "revisemos las cifras de rendimiento y presupuesto de latencia",
+      "durationMs": 2057.131,
+      "result": {
+        "kind": "PRELOAD",
+        "lane": "semantic",
+        "candidate": {
+          "action": "REVEAL_STEP",
+          "target_id": "node_arch",
+          "step_index": 1,
+          "confidence": 0.85,
+          "source": "semantic"
+        }
+      }
+    },
+    {
+      "id": "negation_trap",
+      "activeNodeId": "node_arch",
+      "activeStepIndex": 0,
+      "utterance": "hoy no vamos a entrar en métricas de costos",
+      "durationMs": 2873.839,
+      "result": {
+        "kind": "HOLD",
+        "lane": "semantic",
+        "reason": "Negated statement about metrics"
+      }
+    },
+    {
+      "id": "ambiguous",
+      "activeNodeId": "node_arch",
+      "activeStepIndex": 0,
+      "utterance": "tal vez veamos algo después",
+      "durationMs": 1936.412,
+      "result": {
+        "kind": "PRELOAD",
+        "lane": "semantic",
+        "candidate": {
+          "action": "REVEAL_STEP",
+          "target_id": "node_arch",
+          "step_index": 1,
+          "confidence": 0.85,
+          "source": "semantic"
+        }
+      }
+    },
+    {
+      "id": "step_reveal_siguiente_punto",
+      "activeNodeId": "node_arch",
+      "activeStepIndex": 0,
+      "utterance": "siguiente punto",
+      "durationMs": 1361.65,
+      "result": {
+        "kind": "PRELOAD",
+        "lane": "semantic",
+        "candidate": {
+          "action": "REVEAL_STEP",
+          "target_id": "node_arch",
+          "step_index": 0,
+          "confidence": 0.85,
+          "source": "semantic"
+        }
+      }
+    },
+    {
+      "id": "jump_to_arch_from_intro",
+      "activeNodeId": "node_intro",
+      "activeStepIndex": 0,
+      "utterance": "pasemos a la arquitectura",
+      "durationMs": 3753.265,
+      "result": {
+        "kind": "PRELOAD",
+        "lane": "semantic",
+        "candidate": {
+          "action": "REVEAL_STEP",
+          "target_id": "node_intro",
+          "step_index": 1,
+          "confidence": 0.85,
+          "source": "semantic"
+        }
+      }
+    },
+    {
+      "id": "off_domain",
+      "activeNodeId": "node_arch",
+      "activeStepIndex": 0,
+      "utterance": "¿quién ganó el partido de fútbol ayer?",
+      "durationMs": 1316.192,
+      "result": {
+        "kind": "HOLD",
+        "lane": "semantic",
+        "reason": "Speech is off-topic and lacks polarity."
+      }
+    }
+  ]
+}
